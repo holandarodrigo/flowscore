@@ -3,7 +3,7 @@
 // img/, icones, fontes e SDK Firebase: cache primeiro (arquivos estaveis)
 // Ao trocar uma imagem mantendo o mesmo nome, incremente CACHE_NAME.
 
-const CACHE_NAME = 'flowscore-v2';
+const CACHE_NAME = 'flowscore-v3';
 
 const SHELL = [
   './',
