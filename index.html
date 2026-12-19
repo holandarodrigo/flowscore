@@ -689,27 +689,29 @@ if (_auth) _auth.onAuthStateChanged(async user => {
 </script>
 
 <style id="splash-css">
-#splash{position:fixed;inset:0;z-index:99999;background:#03090d;overflow:hidden;transition:opacity .45s ease}
+#splash{position:fixed;inset:0;z-index:99999;background:#03090d;overflow:hidden;transition:opacity .5s ease}
 #splash.out{opacity:0;pointer-events:none}
-#splash .sp-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%;opacity:0;transform:scale(1.08);transition:opacity .35s ease,transform 2.2s ease-out}
-#splash.go .sp-photo{opacity:1;transform:scale(1)}
-#splash .sp-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,9,13,0) 45%,rgba(3,9,13,.75) 68%,rgba(3,9,13,.96) 88%)}
-#splash .sp-logo{position:absolute;left:50%;bottom:11%;width:80%;max-width:420px;transform:translateX(-50%) scale(.92);opacity:0;filter:drop-shadow(0 6px 18px rgba(0,0,0,.8));transition:opacity .5s ease .15s,transform .9s cubic-bezier(.2,.8,.2,1) .15s}
-#splash.go .sp-logo{opacity:1;transform:translateX(-50%) scale(1)}
-#splash .sp-bar{position:absolute;left:30%;right:30%;bottom:6%;height:3px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}
-#splash .sp-bar i{position:absolute;inset:0;background:#a78bfa;transform:scaleX(0);transform-origin:left;transition:transform 1.8s linear}
+#splash .sp-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transform:scale(1.05);transition:opacity .6s ease,transform 2.6s cubic-bezier(.33,0,.2,1)}
+#splash.go .sp-photo{opacity:1;transform:scale(.98)}
+#splash .sp-logo{position:absolute;top:20%;width:36%;max-width:220px;transform:translate(-50%,6px);opacity:0;filter:drop-shadow(0 4px 12px rgba(0,0,0,.85));transition:opacity .9s ease .35s,transform 1.6s cubic-bezier(.33,0,.2,1) .35s}
+#splash .sp-logo.L{left:25%}
+#splash .sp-logo.R{left:78%}
+#splash.go .sp-logo{opacity:1;transform:translate(-50%,0)}
+#splash .sp-bar{position:absolute;left:38%;right:38%;bottom:3.5%;height:2px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
+#splash .sp-bar i{position:absolute;inset:0;background:#a78bfa;transform:scaleX(0);transform-origin:left;transition:transform 2.1s linear}
 #splash.go .sp-bar i{transform:scaleX(1)}
 </style>
 <body>
-<div id="splash"><img id="spPhoto" class="sp-photo" alt=""><div class="sp-shade"></div><img class="sp-logo" src="img/logo_flowscore.webp" alt="FlowScore"><div class="sp-bar"><i></i></div></div>
+<div id="splash"><img id="spPhoto" class="sp-photo" alt=""><img id="spLogo" class="sp-logo" src="img/logo_flowscore.webp" alt="FlowScore"><div class="sp-bar"><i></i></div></div>
 <script>
 (function(){
-  var N=5,SHOW=1800,MAXWAIT=1500,k=0;
+  var N=5,SHOW=2100,MAXWAIT=1500,k=0,SIDE=['L','R','R','L','R'];
   try{k=(parseInt(localStorage.getItem('fs_splash_idx')||'-1',10)+1)%N;localStorage.setItem('fs_splash_idx',String(k));}catch(e){}
   var sp=document.getElementById('splash'),ph=document.getElementById('spPhoto'),done=false,t1,t2;
   function end(){if(done)return;done=true;clearTimeout(t1);clearTimeout(t2);sp.classList.add('out');setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp);},500);}
   function start(){if(done||t1)return;clearTimeout(t2);requestAnimationFrame(function(){sp.classList.add('go');});t1=setTimeout(end,SHOW);}
   ph.onload=start;ph.onerror=end;
+  document.getElementById('spLogo').className='sp-logo '+SIDE[k];
   ph.src='img/splash_'+(k+1)+'.webp';
   if(ph.complete&&ph.naturalWidth)start();
   t2=setTimeout(end,MAXWAIT);
