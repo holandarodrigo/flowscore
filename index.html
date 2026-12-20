@@ -3118,110 +3118,93 @@ function getEntryForDate(d,h,today,todayState){
 function isAfterProjectStart(d){return d>=PROJECT_START;}
 
 // ── Main render ──
-function updateScoreHUD(){
-  const el=document.getElementById('scoreHUD');
-  if(!el) return;
+function computeTrends(){
   const h=loadHistory();
   const today=todayBrasilia();
   const todayState=loadStateFor(today);
+  const START=new Date(PROJECT_START);START.setHours(0,0,0,0);
   function avg(arr){return arr.length>0?arr.reduce((a,v)=>a+v,0)/arr.length:null;}
-
-  // ── D: ontem vs MM5/MM21 dos dias antes de ontem ──────────────────────────
-  function dayPts(dateObj){
-    const e=getEntryForDate(dateObj,h,today,todayState);
-    return e&&!e.dayOff?(e.pts||0):0;
-  }
-  // Coleta N dias úteis completos antes de refDate (exclusive)
-  function priorDays(refDate,count){
-    const arr=[];
-    const d=new Date(refDate);
-    d.setDate(d.getDate()-1);
-    while(arr.length<count){
-      if(d.getDay()!==0||sundayProductiveMode) arr.unshift(dayPts(d));
-      d.setDate(d.getDate()-1);
-      if(d.getFullYear()<2020) break;
-    }
-    return arr;
-  }
-  const yesterday=new Date(today); yesterday.setDate(today.getDate()-1);
-  const dValue=dayPts(yesterday);
-  const dPrior=priorDays(yesterday,21);       // 21 dias antes de ontem
-  const dMM5 =avg(dPrior.slice(-5));
-  const dMM21=avg(dPrior);
-
-  // ── S: semana passada (completa) vs MM5/MM21 das semanas antes dela ────────
-  function mondayOf(d){
-    const dow=d.getDay();
-    const m=new Date(d);
-    m.setDate(d.getDate()-(dow===0?6:dow-1));
-    m.setHours(0,0,0,0);
-    return m;
-  }
-  function weekTotal(mondayDate){
-    let s=0;
-    const d=new Date(mondayDate);
-    for(let i=0;i<7;i++){
-      if(d.getDay()!==0||sundayProductiveMode){
-        const e=getEntryForDate(d,h,today,todayState);
-        if(e&&!e.dayOff)s+=e.pts||0;
-      }
-      d.setDate(d.getDate()+1);
-    }
-    return s;
-  }
-  const thisMonday=mondayOf(today);
-  const lastMonday=new Date(thisMonday); lastMonday.setDate(thisMonday.getDate()-7);
-  const sValue=weekTotal(lastMonday);                   // semana passada completa
-  const sWeeks=[];
-  const wm=new Date(lastMonday); wm.setDate(wm.getDate()-7);
-  for(let i=0;i<21;i++){
-    sWeeks.push(weekTotal(wm));
-    wm.setDate(wm.getDate()-7);
-  }
-  sWeeks.reverse();
-  const sMM5 =avg(sWeeks.slice(-5));
-  const sMM21=avg(sWeeks);
-
-  // ── M: mês passado (completo) vs MM3/MM12 dos meses antes dele ────────────
-  function monthTotal(yr,mo){
-    let s=0;
-    const d=new Date(yr,mo,1);
-    while(d.getMonth()===mo){
-      if(d.getDay()!==0||sundayProductiveMode){
-        const e=getEntryForDate(d,h,today,todayState);
-        if(e&&!e.dayOff)s+=e.pts||0;
-      }
-      d.setDate(d.getDate()+1);
-    }
-    return s;
-  }
-  let ly=today.getFullYear(), lm=today.getMonth()-1;
-  if(lm<0){lm=11;ly--;}
-  const mValue=monthTotal(ly,lm);                       // mês passado completo
-  const mMonths=[];
-  let py=ly, pm=lm-1;
-  for(let i=0;i<12;i++){
-    if(pm<0){pm=11;py--;}
-    mMonths.push(monthTotal(py,pm));
-    pm--;
-  }
-  mMonths.reverse();
-  const mMM3 =avg(mMonths.slice(-3));
-  const mMM12=avg(mMonths);
-
-  // ── Indicador ─────────────────────────────────────────────────────────────
-  function indicator(value,maS,maL){
-    if(maS===null||maL===null) return {a:'◆',c:'#6b7280'};
-    if(value>maS&&value>maL)  return {a:'↑',c:'#22c55e'};
-    if(value<maS&&value<maL)  return {a:'↓',c:'#ef4444'};
-    return {a:'◆',c:'#eab308'};
-  }
-  const dI=indicator(dValue,dMM5,dMM21);
-  const sI=indicator(sValue,sMM5,sMM21);
-  const mI=indicator(mValue,mMM3,mMM12);
-
-  el.innerHTML=[dI,sI,mI].map(i=>`<span style="font-size:13px;font-weight:800;line-height:1;color:${i.c}">${i.a}</span>`).join('');
+  function work(d){return d.getDay()!==0||sundayProductiveMode;}
+  function dayPts(d){const e=getEntryForDate(d,h,today,todayState);return e&&!e.dayOff?(e.pts||0):0;}
+  // ── D: ontem vs médias dos dias anteriores (só dias desde o início do app) ──
+  const yest=new Date(today);yest.setDate(today.getDate()-1);
+  while(!work(yest))yest.setDate(yest.getDate()-1);
+  const dVal=dayPts(yest),dSeries=[],dLabels=[];
+  const dd=new Date(yest);dd.setDate(dd.getDate()-1);
+  while(dSeries.length<21&&dd>=START){if(work(dd)){dSeries.unshift(dayPts(dd));dLabels.unshift(dd.getDate()+'/'+(dd.getMonth()+1));}dd.setDate(dd.getDate()-1);}
+  // ── S: semana passada vs semanas anteriores (semanas que começam após o início) ──
+  function mondayOf(d){const m=new Date(d);m.setDate(d.getDate()-(d.getDay()===0?6:d.getDay()-1));m.setHours(0,0,0,0);return m;}
+  function weekTotal(mon){let s=0;const d=new Date(mon);for(let i=0;i<7;i++){if(work(d))s+=dayPts(d);d.setDate(d.getDate()+1);}return s;}
+  const lastMon=mondayOf(today);lastMon.setDate(lastMon.getDate()-7);
+  const sVal=weekTotal(lastMon),sSeries=[],sLabels=[];
+  const wm=new Date(lastMon);wm.setDate(wm.getDate()-7);
+  while(sSeries.length<21&&wm>=START){sSeries.unshift(weekTotal(wm));sLabels.unshift(wm.getDate()+'/'+(wm.getMonth()+1));wm.setDate(wm.getDate()-7);}
+  // ── M: mês passado vs meses anteriores (meses inteiros após o início) ──
+  const MN=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  function monthTotal(y,m){let s=0;const d=new Date(y,m,1);while(d.getMonth()===m){if(work(d))s+=dayPts(d);d.setDate(d.getDate()+1);}return s;}
+  let ly=today.getFullYear(),lm=today.getMonth()-1;if(lm<0){lm=11;ly--;}
+  const mVal=monthTotal(ly,lm),mSeries=[],mLabels=[];
+  let py=ly,pm=lm-1;
+  while(mSeries.length<12){if(pm<0){pm=11;py--;}if(new Date(py,pm,1)<START)break;mSeries.unshift(monthTotal(py,pm));mLabels.unshift(MN[pm]);pm--;}
+  function ind(v,a,b){if(a===null||b===null)return{a:'◆',c:'#6b7280',t:'Sem histórico suficiente'};
+    if(v>a&&v>b)return{a:'↑',c:'#22c55e',t:'Acima das duas médias — alta'};
+    if(v<a&&v<b)return{a:'↓',c:'#ef4444',t:'Abaixo das duas médias — queda'};
+    return{a:'◆',c:'#eab308',t:'Entre as médias — sem direção'};}
+  const r=[
+    {k:'D',name:'Dia',per:'Ontem ('+yest.getDate()+'/'+(yest.getMonth()+1)+')',val:dVal,series:dSeries,labels:dLabels,sN:5,lN:21,unit:'dias'},
+    {k:'S',name:'Semana',per:'Semana passada (desde '+lastMon.getDate()+'/'+(lastMon.getMonth()+1)+')',val:sVal,series:sSeries,labels:sLabels,sN:5,lN:21,unit:'semanas'},
+    {k:'M',name:'Mês',per:'Mês passado ('+MN[lm]+')',val:mVal,series:mSeries,labels:mLabels,sN:3,lN:12,unit:'meses'}
+  ];
+  r.forEach(function(x){x.maS=avg(x.series.slice(-x.sN));x.maL=avg(x.series.slice(-x.lN));x.ind=ind(x.val,x.maS,x.maL);});
+  return r;
 }
+
+function updateScoreHUD(){
+  const el=document.getElementById('scoreHUD');
+  if(!el) return;
+  const r=computeTrends();
+  el.style.cursor='pointer';
+  el.onclick=function(e){e.stopPropagation();openTrendDetail();};
+  el.innerHTML=r.map(x=>`<span style="font-size:13px;font-weight:800;line-height:1;color:${x.ind.c}">${x.ind.a}</span>`).join('');
+}
+
+function openTrendDetail(){
+  const r=computeTrends();
+  const fmt=v=>v===null?'—':Math.round(v).toLocaleString('pt-BR');
+  function chart(x){
+    const all=x.series.concat([x.val]);if(all.length<2)return '';
+    const W=300,H=70,mx=Math.max.apply(null,all.concat([x.maS||0,x.maL||0,1])),n=all.length,bw=W/n;
+    let s='<svg viewBox="0 0 '+W+' '+(H+12)+'" width="100%" style="display:block;margin-top:8px">';
+    all.forEach(function(v,i){const bh=H*v/mx,last=i===n-1;
+      s+='<rect x="'+(i*bw+1).toFixed(1)+'" y="'+(H-bh).toFixed(1)+'" width="'+(bw-2).toFixed(1)+'" height="'+bh.toFixed(1)+'" rx="1.5" fill="'+(last?x.ind.c:'#64748b')+'" opacity="'+(last?1:.45)+'"/>';});
+    [[x.maS,'#38bdf8','MM'+x.sN],[x.maL,'#e879f9','MM'+x.lN]].forEach(function(m){if(m[0]===null)return;const y=(H-H*m[0]/mx).toFixed(1);
+      s+='<line x1="0" y1="'+y+'" x2="'+W+'" y2="'+y+'" stroke="'+m[1]+'" stroke-width="1.2" stroke-dasharray="4 3"/>';});
+    const lab=x.labels.concat(['atual']);
+    s+='<text x="1" y="'+(H+10)+'" font-size="8" fill="#7a86a4" font-family="monospace">'+lab[0]+'</text>';
+    s+='<text x="'+W+'" y="'+(H+10)+'" font-size="8" fill="'+x.ind.c+'" font-family="monospace" text-anchor="end">'+x.k+' atual</text>';
+    return s+'</svg>';
+  }
+  let h='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:20px;font-weight:800">Tendência</div>'
+    +'<button onclick="closeTrendDetail()" style="width:30px;height:30px;border-radius:8px;border:1px solid var(--border2);background:var(--surface2);color:var(--text2)">✕</button></div>'
+    +'<div style="font-size:11.5px;color:var(--text3);line-height:1.45;margin-bottom:10px">Cada símbolo compara um período já fechado com a média dos anteriores (só desde o início do app). '
+    +'<b style="color:#22c55e">↑</b> acima das duas médias · <b style="color:#ef4444">↓</b> abaixo das duas · <b style="color:#eab308">◆</b> entre elas · <b style="color:#6b7280">◆</b> histórico insuficiente.</div>';
+  r.forEach(function(x){
+    h+='<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px">'
+      +'<div style="display:flex;align-items:center;gap:10px"><span style="font-size:24px;font-weight:900;color:'+x.ind.c+';width:22px;text-align:center">'+x.ind.a+'</span>'
+      +'<div style="flex:1"><div style="font-weight:700;font-size:14px">'+x.name+'</div><div style="font-size:11px;color:var(--text3)">'+x.per+'</div></div>'
+      +'<div style="text-align:right"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:24px;font-weight:800;color:'+x.ind.c+'">'+fmt(x.val)+'</div><div style="font-size:9px;color:var(--text3)">PTS</div></div></div>'
+      +'<div style="display:flex;gap:14px;margin-top:8px;font-size:11px"><span style="color:#38bdf8">MM'+x.sN+': <b>'+fmt(x.maS)+'</b></span><span style="color:#e879f9">MM'+x.lN+': <b>'+fmt(x.maL)+'</b></span>'
+      +'<span style="color:var(--text3);margin-left:auto">'+x.series.length+' '+x.unit+'</span></div>'
+      +'<div style="font-size:11px;color:'+x.ind.c+';margin-top:4px">'+x.ind.t+'</div>'
+      +chart(x)+'</div>';
+  });
+  let ov=document.getElementById('trendOv');
+  if(!ov){ov=document.createElement('div');ov.id='trendOv';ov.style.cssText='position:fixed;inset:0;z-index:1500;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center';
+    ov.onclick=function(e){if(e.target===ov)closeTrendDetail();};document.body.appendChild(ov);}
+  ov.innerHTML='<div style="background:var(--surface);border-top:1px solid var(--border2);border-radius:20px 20px 0 0;width:100%;max-width:480px;max-height:88vh;overflow:auto;padding:16px 16px 28px">'+h+'</div>';
+  ov.style.display='flex';
+}
+function closeTrendDetail(){const ov=document.getElementById('trendOv');if(ov)ov.remove();}
 
 function renderDashboard(){
   updatePeriodNav();
@@ -3891,6 +3874,190 @@ function showTooltipStat(type,el){
 // ═══════════════════════════════════════════════
 function showScoreDetail(){openSoldierPanel();}
 
+
+// ══ PAINEL DO SOLDADO — filtro Ano/Total, cor, foto, patente do período ══
+var SP_COLORS=[
+  {id:'ciano',   n:'Ciano',    c:'#00e0ff'},
+  {id:'violeta', n:'Violeta',  c:'#a78bfa'},
+  {id:'esmeralda',n:'Esmeralda',c:'#34d399'},
+  {id:'lima',    n:'Lima',     c:'#a3e635'},
+  {id:'dourado', n:'Dourado',  c:'#fbbf24'},
+  {id:'laranja', n:'Laranja',  c:'#fb923c'},
+  {id:'vermelho',n:'Vermelho', c:'#f87171'},
+  {id:'magenta', n:'Magenta',  c:'#f472b6'},
+  {id:'azul',    n:'Azul',     c:'#60a5fa'},
+  {id:'prata',   n:'Prata',    c:'#cbd5e1'}
+];
+function spGetColor(){
+  var id=localStorage.getItem('fs_sp_color')||'ciano';
+  var f=SP_COLORS.find(function(x){return x.id===id;});
+  return (f||SP_COLORS[0]).c;
+}
+function spSetColor(id){
+  localStorage.setItem('fs_sp_color',id);
+  spRenderColorPicker();
+  if(document.getElementById('soldier-panel-overlay'))spRerender();
+}
+function spRenderColorPicker(){
+  var el=document.getElementById('spColorPicker');if(!el)return;
+  var cur=localStorage.getItem('fs_sp_color')||'ciano';
+  el.innerHTML=SP_COLORS.map(function(x){
+    var on=x.id===cur;
+    return '<button onclick="spSetColor(\''+x.id+'\')" title="'+x.n+'" style="display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:none;cursor:pointer;padding:2px">'
+      +'<span style="width:30px;height:30px;border-radius:50%;background:'+x.c+';box-shadow:'+(on?'0 0 0 2px var(--surface),0 0 0 4px '+x.c+',0 0 12px '+x.c:'0 0 6px '+x.c+'55')+'"></span>'
+      +'<span style="font-size:9.5px;color:'+(on?'var(--text)':'var(--text3)')+';font-weight:'+(on?'700':'500')+'">'+x.n+'</span></button>';
+  }).join('');
+}
+function _spHex(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+function _spMix(rgb,target,t){return '#'+rgb.map(function(v,i){return Math.round(v+(target[i]-v)*t).toString(16).padStart(2,'0');}).join('');}
+// Troca o ciano fixo do painel pela cor escolhida
+function spRecolor(html){
+  var c=spGetColor();if(c==='#00e0ff')return html;
+  var rgb=_spHex(c);
+  var dark=_spMix(rgb,[0,0,0],0.22),light=_spMix(rgb,[255,255,255],0.5),tint=_spMix(rgb,[255,255,255],0.35);
+  return html.split('#00e0ff').join(c).split('#00E0FF').join(c)
+    .split('rgba(0,224,255,').join('rgba('+rgb.join(',')+',')
+    .split('#00b0cc').join(dark).split('#80ffff').join(light).split('#7fd4e8').join(tint);
+}
+
+// Visão atual: 'total' ou ano (número)
+function spGetView(){return window._spView||'total';}
+function spSetView(v){window._spView=v;spRerender();}
+function spRerender(){
+  var ov=document.getElementById('soldier-panel-overlay');if(!ov)return;
+  var y=ov.scrollTop;ov.innerHTML=buildSoldierPanel();ov.scrollTop=y;
+}
+function spYears(){
+  var ys={};Object.keys(loadHistory()).forEach(function(k){ys[k.slice(0,4)]=1;});
+  ys[String(todayBrasilia().getFullYear())]=1;
+  return Object.keys(ys).sort();
+}
+
+// Melhor streak dentro de um intervalo (mesma regra do calcBestStreak)
+function spBestStreakRange(from,to){
+  var h=loadHistory(),today=todayBrasilia(),todayState=loadStateFor(today);
+  var end=to<today?to:today,cur=new Date(from),best=0,run=0;
+  while(cur<=end){
+    if(cur.getDay()!==0||sundayProductiveMode){
+      var isT=cur.getTime()===today.getTime(),k=gdk(cur);
+      var off=isT?todayState.dayOff:(h[k]&&h[k].dayOff);
+      if(off){run=0;}
+      else{var p=isT?pctFor(todayState):((h[k]&&h[k].pct)||0);if(p>=100){run++;if(run>best)best=run;}else run=0;}
+    }
+    cur.setDate(cur.getDate()+1);
+  }
+  return best;
+}
+
+// Reconstrói a patente dia a dia (mesmas regras de updatePatenteFromStreak)
+// e devolve a maior patente alcançada por ano e na história.
+function spPatenteMax(){
+  var h=loadHistory(),today=todayBrasilia(),todayState=loadStateFor(today);
+  var p={rank:0,last:PATENTE_INIT_DATE,seen:0};
+  var res={total:-1},run=0;
+  var cur=new Date(PATENTE_INIT_DATE+'T00:00:00');cur.setHours(0,0,0,0);
+  while(cur<=today){
+    var iso=gdk(cur),isT=cur.getTime()===today.getTime();
+    if(cur.getDay()!==0||sundayProductiveMode){
+      var off=isT?todayState.dayOff:(h[iso]&&h[iso].dayOff);
+      var pc=isT?pctFor(todayState):((h[iso]&&h[iso].pct)||0);
+      if(off){if(!isT)run=0;}else if(pc>=100)run++;else if(!isT)run=0;
+    }
+    while(p.rank>-1&&daysBetweenISO(p.last,iso)>=PATENTE_DECAY_DAYS){
+      p.rank=Math.max(-1,p.rank-1);
+      var d=new Date(p.last+'T00:00:00');d.setDate(d.getDate()+PATENTE_DECAY_DAYS);p.last=gdk(d);p.seen=0;
+    }
+    var mult=Math.floor(run/5);
+    if(mult>p.seen){p.rank=Math.min(PATENTE_MAX_RANK,p.rank+(mult-p.seen));p.last=iso;p.seen=mult;}
+    if(run===0)p.seen=0;
+    var y=iso.slice(0,4);
+    if(res[y]===undefined||p.rank>res[y])res[y]=p.rank;
+    if(p.rank>res.total)res.total=p.rank;
+    cur.setDate(cur.getDate()+1);
+  }
+  // nunca abaixo da patente registrada hoje
+  var now=loadPatente().rank,ty=String(today.getFullYear());
+  if(now>res.total)res.total=now;
+  if(res[ty]===undefined||now>res[ty])res[ty]=now;
+  return res;
+}
+
+// Barras de pontos por mês (rodapé do painel)
+function spMonthBars(hist,view,col){
+  var MN=['J','F','M','A','M','J','J','A','S','O','N','D'];
+  var sums={};Object.keys(hist).forEach(function(k){var m=k.slice(0,7);sums[m]=(sums[m]||0)+(hist[k].pts||0);});
+  var months=[];
+  if(view==='total'){
+    var ks=Object.keys(sums).sort();if(!ks.length)return '';
+    var y=+ks[0].slice(0,4),m=+ks[0].slice(5,7)-1,t=todayBrasilia(),ey=t.getFullYear(),em=t.getMonth();
+    while(y<ey||(y===ey&&m<=em)){months.push(y+'-'+String(m+1).padStart(2,'0'));m++;if(m>11){m=0;y++;}}
+  }else{for(var i=0;i<12;i++)months.push(view+'-'+String(i+1).padStart(2,'0'));}
+  var vals=months.map(function(k){return sums[k]||0;}),mx=Math.max.apply(null,vals.concat([1]));
+  var W=390,H=64,top=12,base=H-12,n=months.length,gap=n>18?1:3,bw=(W-gap*(n-1))/n;
+  var s='<svg width="100%" viewBox="0 0 '+W+' '+H+'" style="display:block">';
+  months.forEach(function(k,i){
+    var v=vals[i],bh=v?Math.max(2,(base-top)*v/mx):0,x=i*(bw+gap),yy=base-bh,isMax=v===mx&&v>0;
+    s+='<rect x="'+x.toFixed(1)+'" y="'+yy.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+bh.toFixed(1)+'" rx="1.5" fill="'+col+'" opacity="'+(isMax?1:.55)+'"/>';
+    if(isMax)s+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(yy-3).toFixed(1)+'" text-anchor="middle" font-family="monospace" font-size="7" fill="'+col+'">'+(v>=1000?(v/1000).toFixed(1)+'k':v)+'</text>';
+    if(n<=18||k.slice(5)==='01')s+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-2)+'" text-anchor="middle" font-family="monospace" font-size="7" fill="#7a86a4">'+(n<=18?MN[+k.slice(5)-1]:k.slice(2,4))+'</text>';
+  });
+  return s+'<line x1="0" y1="'+base+'" x2="'+W+'" y2="'+base+'" stroke="'+col+'" stroke-width=".4" opacity=".3"/></svg>';
+}
+
+// ── Foto do soldado por visão (ano/total) ──
+function spPhotoKey(v){return 'fs_sp_photo_'+v;}
+function spPickPhoto(){
+  var inp=document.getElementById('spPhotoInput');
+  if(!inp){inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.id='spPhotoInput';inp.style.display='none';
+    inp.onchange=function(e){var f=e.target.files&&e.target.files[0];inp.value='';if(f)spOpenCropper(f);};document.body.appendChild(inp);}
+  inp.click();
+}
+function spOpenCropper(file){
+  var url=URL.createObjectURL(file),img=new Image();
+  img.onload=function(){
+    var S=280,st={z:1,x:0,y:0},base=Math.max(S/img.width,S/img.height);
+    var ov=document.createElement('div');ov.id='spCropOv';
+    ov.style.cssText='position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;touch-action:none';
+    var col=spGetColor(),view=spGetView();
+    ov.innerHTML='<div style="font:700 12px \'JetBrains Mono\',monospace;color:'+col+';letter-spacing:2px">ENQUADRAMENTO · '+(view==='total'?'TOTAL':view)+'</div>'
+      +'<div id="spCropBox" style="position:relative;width:'+S+'px;height:'+S+'px;border-radius:50%;overflow:hidden;border:3px solid '+col+';box-shadow:0 0 24px '+col+'88;touch-action:none;cursor:grab"><canvas id="spCropCv" width="'+S+'" height="'+S+'" style="display:block"></canvas></div>'
+      +'<div style="font-size:11px;color:#9aa6c4">Arraste para posicionar · use a barra para o zoom</div>'
+      +'<input id="spCropZoom" type="range" min="1" max="4" step="0.01" value="1" style="width:'+S+'px;accent-color:'+col+'">'
+      +'<div style="display:flex;gap:10px"><button id="spCropCancel" style="padding:10px 20px;border-radius:10px;border:1px solid #475569;background:none;color:#cbd5e1;font-weight:700">Cancelar</button>'
+      +'<button id="spCropSave" style="padding:10px 24px;border-radius:10px;border:none;background:'+col+';color:#03090d;font-weight:800">Salvar foto</button></div>';
+    document.body.appendChild(ov);
+    var cv=document.getElementById('spCropCv'),cx=cv.getContext('2d');
+    function clamp(){var w=img.width*base*st.z,h=img.height*base*st.z,mx=(w-S)/2,my=(h-S)/2;st.x=Math.max(-mx,Math.min(mx,st.x));st.y=Math.max(-my,Math.min(my,st.y));}
+    function draw(c2,size){var k=size/S,w=img.width*base*st.z*k,h=img.height*base*st.z*k;c2.fillStyle='#03090d';c2.fillRect(0,0,size,size);c2.drawImage(img,(size-w)/2+st.x*k,(size-h)/2+st.y*k,w,h);}
+    function redraw(){clamp();draw(cx,S);}
+    redraw();
+    var box=document.getElementById('spCropBox'),drag=null,pts={},pinch=null;
+    box.addEventListener('pointerdown',function(e){box.setPointerCapture(e.pointerId);pts[e.pointerId]={x:e.clientX,y:e.clientY};
+      var ids=Object.keys(pts);if(ids.length===1)drag={x:e.clientX,y:e.clientY,sx:st.x,sy:st.y};
+      else if(ids.length===2){var a=pts[ids[0]],b=pts[ids[1]];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:st.z};drag=null;}});
+    box.addEventListener('pointermove',function(e){if(!pts[e.pointerId])return;pts[e.pointerId]={x:e.clientX,y:e.clientY};
+      var ids=Object.keys(pts);
+      if(pinch&&ids.length===2){var a=pts[ids[0]],b=pts[ids[1]];st.z=Math.max(1,Math.min(4,pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));document.getElementById('spCropZoom').value=st.z;redraw();}
+      else if(drag){st.x=drag.sx+(e.clientX-drag.x);st.y=drag.sy+(e.clientY-drag.y);redraw();}});
+    function up(e){delete pts[e.pointerId];if(Object.keys(pts).length<2)pinch=null;if(!Object.keys(pts).length)drag=null;}
+    box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
+    document.getElementById('spCropZoom').oninput=function(){st.z=+this.value;redraw();};
+    function close(){ov.remove();URL.revokeObjectURL(url);}
+    document.getElementById('spCropCancel').onclick=close;
+    document.getElementById('spCropSave').onclick=function(){
+      var out=document.createElement('canvas');out.width=out.height=360;draw(out.getContext('2d'),360);
+      var data=out.toDataURL('image/webp',0.82);if(data.indexOf('image/webp')<0)data=out.toDataURL('image/jpeg',0.85);
+      try{localStorage.setItem(spPhotoKey(view),data);showToast('Foto salva','');}catch(err){showToast('Sem espaço para salvar a foto','');}
+      close();spRerender();
+    };
+  };
+  img.src=url;
+}
+function spRemovePhoto(){
+  if(!confirm('Remover a foto desta visão?'))return;
+  localStorage.removeItem(spPhotoKey(spGetView()));spRerender();
+}
+
 function openSoldierPanel(){
   try{
     const overlay=document.createElement('div');
@@ -3925,8 +4092,11 @@ function closeSoldierPanel(){
 }
 
 function buildSoldierPanel(){
-  // ── dados reais ──────────────────────────────────────
-  const hist=loadHistory();
+  // ── dados reais (filtrados pela visão Ano/Total) ─────
+  const view=spGetView();
+  const histAll=loadHistory();
+  const hist={};
+  Object.keys(histAll).forEach(function(k){if(view==='total'||k.slice(0,4)===String(view))hist[k]=histAll[k];});
   const allKeys=Object.keys(hist);
   const todayK=gdk(new Date());
 
@@ -3954,7 +4124,7 @@ function buildSoldierPanel(){
   Object.entries(monthMap).forEach(function(e){if(e[1]>bestMonthSum){bestMonthSum=e[1];bestMonthK=e[0];}});
   const bmLabel=bestMonthK?new Date(bestMonthK+'-15').toLocaleDateString('pt-BR',{month:'short',year:'numeric'}).replace('.','').replace(' de ',' | '):'—';
 
-  const bestStreak=calcBestStreak();
+  const bestStreak=view==='total'?calcBestStreak():spBestStreakRange(new Date(+view,0,1),new Date(+view,11,31));
 
   const activeDays=allKeys.filter(function(k){return (hist[k].pts||0)>0;}).length;
   const diasAcimaMeta=allKeys.filter(function(k){return (hist[k].pts||0)>=DAILY_GOAL;}).length;
@@ -4009,7 +4179,12 @@ function buildSoldierPanel(){
     updatePatenteFromStreak(calcCurrentStreak(),gdk(_today));
   }catch(_){}
   const pat=loadPatente();
-  const pr=PR[Math.max(0,Math.min(19,pat.rank))];
+  const patMax=spPatenteMax();
+  const vRank=view==='total'?patMax.total:(patMax[String(view)]!==undefined?patMax[String(view)]:-1);
+  const vRankC=Math.max(0,Math.min(PATENTE_MAX_RANK,vRank));
+  const viewLbl=view==='total'?'DA HISTÓRIA':String(view);
+  const spPhoto=localStorage.getItem(spPhotoKey(view));
+  const pr=PR[vRankC];
 
   // ── task stats — usa loadStateFor pois o histórico guarda done como número ─
   const tPts={};const tDias={};
@@ -4034,7 +4209,7 @@ function buildSoldierPanel(){
   // ── medals ───────────────────────────────────────────
   const ms=loadMedalsStore();
   const hallIds=new Set();
-  Object.keys(ms).filter(function(k){return k!==todayK;}).forEach(function(k){(ms[k]||[]).forEach(function(id){hallIds.add(id);});});
+  Object.keys(ms).filter(function(k){return k!==todayK&&(view==='total'||k.slice(0,4)===String(view));}).forEach(function(k){(ms[k]||[]).forEach(function(id){hallIds.add(id);});});
   const hall=Array.from(hallIds);
 
   // ── sparkline ────────────────────────────────────────
@@ -4123,7 +4298,7 @@ function buildSoldierPanel(){
   const glowDim='text-shadow:0 0 8px '+ac+'44';
 
   // ── patente badge — imagem original do dashboard ────────
-  const patData=PATENTES_DATA[Math.max(0,Math.min(PATENTE_MAX_RANK,pat.rank))];
+  const patData=PATENTES_DATA[vRankC];
   const ribbonHtml=''
     +'<div style="display:flex;flex-direction:column;align-items:center;gap:1px;flex-shrink:0">'
       +'<img src="'+patData.img+'" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 0 4px rgba(0,224,255,.3)) drop-shadow(0 1px 3px rgba(0,0,0,.5))">'
@@ -4136,7 +4311,7 @@ function buildSoldierPanel(){
     +'</div>';
 
   // ── RENDER ────────────────────────────────────────────
-  return '<div style="max-width:408px;margin:0 auto">'
+  return spRecolor('<div style="max-width:408px;margin:0 auto">'
     +'<div style="display:flex;justify-content:flex-end;margin-bottom:8px">'
       +'<button onclick="closeSoldierPanel()" style="background:rgba(0,224,255,.1);border:1px solid rgba(0,224,255,.25);color:#00e0ff;border-radius:8px;padding:6px 16px;'+mn+';font-size:9px;font-weight:700;cursor:pointer;letter-spacing:1px">✕ FECHAR</button>'
     +'</div>'
@@ -4146,12 +4321,20 @@ function buildSoldierPanel(){
         +'<div style="'+mn+';font-size:8px;color:'+ac+';letter-spacing:2.5px;'+glowTxt+'">◈ CYBER INTEL · PAINEL DO SOLDADO</div>'
         +'<div style="display:flex;align-items:center;gap:6px"><div style="width:6px;height:6px;border-radius:50%;background:'+ac+';box-shadow:0 0 7px '+ac+'"></div><span style="'+mn+';font-size:7px;color:'+ac2+'">OPERACIONAL</span></div>'
       +'</div>'
+      +'<div style="display:flex;gap:6px;padding:8px 14px 0;flex-wrap:wrap">'
+        +['total'].concat(spYears().map(Number)).map(function(v){var on=String(v)===String(view);
+          return '<button onclick="spSetView('+(v==='total'?"'total'":v)+')" style="'+mn+';font-size:9px;font-weight:700;letter-spacing:1px;padding:5px 12px;border-radius:99px;cursor:pointer;border:1px solid '+(on?ac:border)+';background:'+(on?'rgba(0,224,255,.15)':'transparent')+';color:'+(on?ac:'#7a86a4')+'">'+(v==='total'?'TOTAL':v)+'</button>';}).join('')
+      +'</div>'
       +'<div style="padding:12px 14px">'
 
         // ── IDENTITY ── (foto grande em destaque, centralizada no topo)
         +'<div style="background:'+bg1+';border:1px solid '+border+';border-radius:9px;padding:16px 12px 12px;margin-bottom:8px">'
           +'<div style="display:flex;flex-direction:column;align-items:center">'
-            +'<img id="sp-avatar-main" src="'+fsRankPhoto(pat.rank)+'" style="width:160px;height:160px;border-radius:50%;object-fit:cover;border:3px solid '+ac+';box-shadow:0 0 26px '+ac+'99,0 0 0 6px rgba(0,224,255,.06);display:block;margin-bottom:12px">'
+            +'<div style="position:relative;margin-bottom:12px">'
+              +'<img id="sp-avatar-main" src="'+(spPhoto||fsRankPhoto(vRankC))+'" style="width:160px;height:160px;border-radius:50%;object-fit:cover;border:3px solid '+ac+';box-shadow:0 0 26px '+ac+'99,0 0 0 6px rgba(0,224,255,.06);display:block">'
+              +'<button onclick="spPickPhoto()" title="Trocar foto" style="position:absolute;right:4px;bottom:4px;width:34px;height:34px;border-radius:50%;border:1px solid '+ac+';background:#03090d;color:'+ac+';font-size:15px;cursor:pointer;box-shadow:0 0 10px rgba(0,224,255,.4)">📷</button>'
+              +(spPhoto?'<button onclick="spRemovePhoto()" title="Remover foto" style="position:absolute;left:4px;bottom:4px;width:28px;height:28px;border-radius:50%;border:1px solid #475569;background:#03090d;color:#94a3b8;font-size:12px;cursor:pointer">✕</button>':'')
+            +'</div>'
             +'<div style="'+mn+';font-size:7px;color:'+ac2+';letter-spacing:2px;text-transform:uppercase;margin-bottom:4px">00 — AGENT —</div>'
             +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:5px">'
               +'<div style="'+bn+';font-size:28px;letter-spacing:2px;color:#dde2ee;line-height:1;'+glowDim+'">R. Holanda</div>'
@@ -4159,10 +4342,10 @@ function buildSoldierPanel(){
             +'</div>'
           +'</div>'
           +'<div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:10px;border-top:1px solid '+border+';padding-top:10px">'
-            +'<div style="'+mn+';font-size:9px;color:#9aa6c4">Rank '+(pat.rank+1)+'/20</div>'
+            +'<div style="'+mn+';font-size:9px;color:#9aa6c4">'+(vRank<0?'Sem patente':'Rank '+(vRank+1)+'/20')+'<div style="font-size:7px;color:'+ac2+';letter-spacing:1px;margin-top:2px">MAIOR PATENTE · '+viewLbl+'</div></div>'
             +'<div style="text-align:right">'
               +'<span style="'+bb+';font-size:30px;font-weight:900;color:'+ac+';letter-spacing:-1px;line-height:1;'+glowTxt+'">'+totalPtsAll.toLocaleString('pt-BR')+'</span>'
-              +'<span style="'+mn+';font-size:8px;color:'+ac2+';margin-left:5px">PTS TOTAIS</span>'
+              +'<span style="'+mn+';font-size:8px;color:'+ac2+';margin-left:5px">'+(view==='total'?'PTS TOTAIS':'PTS EM '+view)+'</span>'
             +'</div>'
           +'</div>'
           +'<div style="height:3px;background:'+bg2+';border-radius:99px;overflow:hidden;margin-top:8px">'
@@ -4174,7 +4357,7 @@ function buildSoldierPanel(){
         +'<div style="background:'+bg1+';border:1px solid '+border+';border-radius:9px;padding:10px 14px;margin-bottom:8px;display:flex;align-items:center;gap:14px">'
           +'<img src="'+wpnImg+'" style="width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 0 8px '+ac+'66);flex-shrink:0">'
           +'<div style="flex:1">'
-            +'<div style="'+mn+';font-size:7px;color:'+ac2+';letter-spacing:1px;text-transform:uppercase;margin-bottom:2px">Armamento · Best Streak '+bestStreak+'d</div>'
+            +'<div style="'+mn+';font-size:7px;color:'+ac2+';letter-spacing:1px;text-transform:uppercase;margin-bottom:2px">Armamento · Best Streak '+bestStreak+'d · '+viewLbl+'</div>'
             +'<div style="'+bn+';font-size:20px;letter-spacing:2.5px;color:'+ac+';'+glowDim+';line-height:1">'+W.n+'</div>'
             +'<div style="'+mn+';font-size:7px;color:#4a5470">'+W.t+'</div>'
           +'</div>'
@@ -4208,18 +4391,19 @@ function buildSoldierPanel(){
         +'</div>'
 
         // ── SPARKLINE ──
-        +(spark20.length?mkSpark(spark20,390,44,ac):'')
+        +'<div style="'+mn+';font-size:7px;color:'+ac2+';text-transform:uppercase;letter-spacing:1px;margin:2px 0 4px">◈ Pontos por mês · '+(view==='total'?'história':view)+'</div>'
+        +spMonthBars(hist,view,ac)
 
         // ── MEDALS ──
         +'<div style="margin-top:8px">'
-          +'<div style="'+mn+';font-size:7px;color:'+ac2+';text-transform:uppercase;letter-spacing:1px;margin-bottom:5px">◈ Condecorações conquistadas · '+hall.length+'/'+SP_MEDALS.length+'</div>'
+          +'<div style="'+mn+';font-size:7px;color:'+ac2+';text-transform:uppercase;letter-spacing:1px;margin-bottom:5px">◈ Condecorações · '+viewLbl+' · '+hall.length+'/'+SP_MEDALS.length+'</div>'
           +'<div style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px">'+wallHtml+'</div>'
         +'</div>'
 
       +'</div>'
       +'<div style="height:2px;background:linear-gradient(90deg,transparent,'+ac+',#80ffff,'+ac+',transparent)"></div>'
     +'</div>'
-  +'</div>';
+  +'</div>');
 }
 
 function showCatInfo(cat){
@@ -8629,6 +8813,7 @@ render();
 // ═══════════════════════════════════════════════
 function openConfig(){
   document.getElementById('configModal').style.display='flex';
+  spRenderColorPicker();
 }
 function closeConfig(){
   document.getElementById('configModal').style.display='none';
@@ -8708,7 +8893,7 @@ function resetAllData(){
 
 <!-- MODAL CONFIGURAÇÕES -->
 <div id="configModal" class="modal-overlay" style="display:none;align-items:flex-end;padding:0" onclick="if(event.target===this)closeConfig()">
-  <div style="background:var(--surface);border:1px solid var(--border2);border-radius:20px 20px 0 0;width:100%;max-width:480px;margin:0 auto;padding:0 0 32px;animation:modalIn .3s cubic-bezier(.34,1.56,.64,1);overflow:hidden">
+  <div style="background:var(--surface);border:1px solid var(--border2);border-radius:20px 20px 0 0;width:100%;max-width:480px;margin:0 auto;padding:0 0 32px;animation:modalIn .3s cubic-bezier(.34,1.56,.64,1);overflow-x:hidden;overflow-y:auto;max-height:92vh">
     <!-- Handle -->
     <div style="display:flex;justify-content:center;padding:12px 0 4px">
       <div style="width:40px;height:4px;background:var(--border2);border-radius:99px"></div>
@@ -8720,6 +8905,11 @@ function resetAllData(){
     </div>
     <!-- Body -->
     <div style="padding:0 20px;display:flex;flex-direction:column;gap:10px">
+
+      <!-- Seção Painel do Soldado -->
+      <div style="font-size:10px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:.8px;margin-bottom:2px">Cor do Painel do Soldado</div>
+      <div id="spColorPicker" style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px 4px;padding:6px 0 4px"></div>
+      <div style="height:1px;background:var(--border);margin:4px 0"></div>
 
       <!-- Seção Dados -->
       <div style="font-size:10px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:.8px;margin-bottom:2px">Dados &amp; Backup</div>
