@@ -1,5 +1,5 @@
 // FlowScore Service Worker - v2
-// index.html: rede primeiro (sempre a versao mais nova; cache so se offline)
+// index.html: copia guardada primeiro, atualiza em segundo plano (novidade na abertura seguinte)
 // img/, icones, fontes e SDK Firebase: cache primeiro (arquivos estaveis)
 // Ao trocar uma imagem mantendo o mesmo nome, incremente CACHE_NAME.
 
@@ -190,17 +190,25 @@ function isFirebaseData(url) {
          url.hostname.includes('firebasestorage');
 }
 
-async function networkFirst(request) {
+// Abertura rapida: responde na hora com a copia guardada e atualiza em segundo plano
+// (a versao nova aparece na abertura seguinte). Sem copia guardada, vai na rede.
+async function staleWhileRevalidate(event) {
+  const request = event.request;
   const cache = await caches.open(CACHE_NAME);
-  try {
-    const resp = await fetch(request);
-    if (resp && resp.ok) cache.put(request, resp.clone());
+  const cached = await cache.match(request, { ignoreSearch: true }) ||
+                 (request.mode === 'navigate' ? await cache.match('./index.html') : null);
+  const update = fetch(request).then(resp => {
+    if (resp && resp.ok) {
+      cache.put(request, resp.clone());
+      if (request.mode === 'navigate') cache.put('./index.html', resp.clone());
+    }
     return resp;
-  } catch (e) {
-    return (await cache.match(request, { ignoreSearch: true })) ||
-           (await cache.match('./index.html')) ||
-           Response.error();
+  }).catch(() => null);
+  if (cached) {
+    event.waitUntil(update);
+    return cached;
   }
+  return (await update) || Response.error();
 }
 
 async function cacheFirst(request) {
@@ -221,7 +229,7 @@ self.addEventListener('fetch', event => {
   const sameOrigin = url.origin === self.location.origin;
   if (req.mode === 'navigate' || (sameOrigin && /\/(index\.html)?$/.test(url.pathname)) ||
       (sameOrigin && url.pathname.endsWith('manifest.json'))) {
-    event.respondWith(networkFirst(req));
+    event.respondWith(staleWhileRevalidate(event));
     return;
   }
   if (sameOrigin || url.hostname === 'www.gstatic.com' ||
