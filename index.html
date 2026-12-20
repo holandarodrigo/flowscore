@@ -2933,7 +2933,7 @@ function renderTasks(){
   document.getElementById('dayoffOverlay').style.display=(!sun&&state.dayOff)?'block':'none';
   const ts=document.getElementById('taskSections');
   ts.style.display=(!sun&&!state.dayOff)?'':'none';
-  if(sun||state.dayOff)return;
+  if(sun||state.dayOff){if(typeof _tnSheetTid!=='undefined'&&_tnSheetTid)tnSheetRender();return;}
   const notes=loadTaskNotes();
   let html='';
   CAT_ORDER.forEach(cat=>{
@@ -5175,13 +5175,29 @@ function tnSheetRender(){
   if(!notes.length)h+='<div class="sh-empty">Nenhuma tarefa nesta atividade.</div>';
   notes.forEach(function(n){
     var ok=log[n.id]==='done';
-    h+='<div class="sh-it'+(ok?' ok':'')+'" onclick="tnToggle(\''+tid+'\',\''+n.id+'\')"><span class="sh-ck">'+(ok?'\u2713':'')+'</span><span class="sh-tx">'+escHtml(n.text)+'</span>'+
-       '<button class="sh-del" onclick="event.stopPropagation();tnDelete(\''+tid+'\',\''+n.id+'\')">\u2715</button></div>';
+    h+='<div class="sh-it'+(ok?' ok':'')+'" data-nid="'+n.id+'" onclick="tnToggle(\''+tid+'\',\''+n.id+'\')"><span class="sh-ck">'+(ok?'\u2713':'')+'</span><span class="sh-tx">'+escHtml(n.text)+'</span>'+
+       '<button class="sh-del" title="Editar" onclick="event.stopPropagation();tnSheetEdit(\''+tid+'\',\''+n.id+'\')">\u270E</button>'+
+       '<button class="sh-del" title="Excluir" onclick="event.stopPropagation();tnDelete(\''+tid+'\',\''+n.id+'\')">\u2715</button></div>';
   });
   if(isToday){
     h+='<div class="sh-add"><input id="tn-input-'+tid+'" maxlength="120" placeholder="Nova tarefa\u2026" onkeydown="if(event.key===\'Enter\'){event.preventDefault();tnAdd(\''+tid+'\');}"><button onclick="tnAdd(\''+tid+'\')">+</button></div>';
   }
   el.innerHTML=h;
+}
+function tnSheetEdit(tid,nid){
+  var row=document.querySelector('#tnSheet .sh-it[data-nid="'+nid+'"]');if(!row)return;
+  var store=loadTN(),list=store[tid]||[],note=list.find(function(n){return n.id===nid;});if(!note)return;
+  row.onclick=null;row.classList.remove('ok');
+  row.innerHTML='<input class="sh-edit" maxlength="120" style="flex:1;background:rgba(255,255,255,.05);border:1px solid var(--sc);border-radius:8px;padding:8px;color:var(--text);font-size:14px;outline:none">'
+    +'<button class="sh-del" title="Salvar" style="color:var(--sc);font-weight:800">\u2713</button>';
+  var inp=row.querySelector('input'),saved=false;inp.value=note.text;inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);
+  function save(){if(saved)return;saved=true;var v=inp.value.trim();
+    if(v&&v!==note.text){var st=loadTN();(st[tid]||[]).forEach(function(n){if(n.id===nid)n.text=v;});saveTN(st);renderTasks();}
+    else tnSheetRender();}
+  inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();save();}else if(e.key==='Escape'){saved=true;tnSheetRender();}};
+  inp.onblur=function(){setTimeout(save,120);};
+  row.querySelector('button').onclick=function(e){e.stopPropagation();save();};
+  inp.onclick=function(e){e.stopPropagation();};
 }
 function tnSheetToggleDone(){
   var card=document.querySelector('#taskSections .task-card[data-tid="'+_tnSheetTid+'"]');
