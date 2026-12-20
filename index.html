@@ -688,6 +688,52 @@ if (_auth) _auth.onAuthStateChanged(async user => {
 });
 </script>
 
+
+<style id="grid3-css">
+#taskSections .task-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px}
+#taskSections .task-card{padding:9px 5px 7px;text-align:center;border-radius:13px;min-height:104px;-webkit-touch-callout:none}
+#taskSections .task-card.done{transform:none}
+#taskSections .card-top{display:block;margin:0 0 4px}
+#taskSections .emoji-wrap{width:44px;height:44px;margin:2px auto 0;border-radius:10px;font-size:22px}
+#taskSections .emoji-wrap img{width:42px!important;height:42px!important}
+#taskSections .check-circle{position:absolute!important;top:6px;right:6px;width:17px;height:17px;border-width:1.5px;z-index:3}
+#taskSections .check-circle svg{width:9px;height:9px}
+#taskSections .task-name{font-size:11px!important;line-height:1.2;margin:0 0 3px;display:flex!important;flex-direction:column;align-items:center;gap:1px!important;min-height:27px}
+#taskSections .task-name>span:first-child,#taskSections .task-name:not(:has(span)){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#taskSections .task-name>span+span{font-size:9.5px!important}
+#taskSections .task-meta{justify-content:center}
+#taskSections .task-cat{display:none}
+#taskSections .task-pts{font-size:10.5px}
+#taskSections .pts-icon{width:12px;height:12px;font-size:8px}
+#taskSections .sec-hdr{margin:16px 0 8px}
+.tn-badge{position:absolute;top:5px;left:5px;z-index:4;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ef4444;color:#fff;font:800 10px/18px 'JetBrains Mono',monospace;text-align:center;box-shadow:0 0 0 2px var(--bg,#03090d);cursor:pointer}
+.tn-badge.all-done{background:#10b981}
+.tn-badge::before{content:'';position:absolute;inset:-8px}
+#tnSheetDim{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .2s}
+#tnSheetDim.open{opacity:1;pointer-events:auto}
+#tnSheet{position:fixed;left:0;right:0;bottom:0;z-index:9001;max-height:82vh;overflow:auto;background:var(--surface,#0d1720);border-top:1px solid var(--sc,#a78bfa);border-radius:20px 20px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);box-shadow:0 -12px 32px rgba(0,0,0,.6);max-width:640px;margin:0 auto}
+#tnSheet.open{transform:translateY(0)}
+#tnSheet .sh-grab{width:40px;height:4px;border-radius:2px;background:#334155;margin:0 auto 12px}
+#tnSheet .sh-top{display:flex;gap:12px;align-items:center}
+#tnSheet .sh-top img{width:52px;height:52px;object-fit:contain}
+#tnSheet .sh-emo{font-size:36px;width:52px;text-align:center}
+#tnSheet .sh-n{font-weight:700;font-size:15px;color:var(--text)}
+#tnSheet .sh-m{display:flex;gap:8px;align-items:center;margin-top:5px;font-size:12px;font-weight:700;color:var(--sc)}
+#tnSheet .sh-pill{font-size:10px;border-radius:6px;padding:2px 7px;background:rgba(255,255,255,.06)}
+#tnSheet .sh-done{width:100%;margin:14px 0 12px;padding:12px;border-radius:12px;border:1px solid var(--sc);background:transparent;color:var(--text);font-weight:700;font-size:14px;cursor:pointer}
+#tnSheet .sh-done.on{background:var(--sc);color:#03090d}
+#tnSheet .sh-l{font-size:10.5px;letter-spacing:.06em;color:var(--text3);font-weight:700;margin:4px 0 6px;text-transform:uppercase}
+#tnSheet .sh-it{display:flex;gap:10px;align-items:center;font-size:14px;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;color:var(--text)}
+#tnSheet .sh-ck{flex:0 0 20px;height:20px;border-radius:6px;border:1.5px solid #475569;font-size:12px;text-align:center;line-height:17px;color:#03090d;font-weight:900}
+#tnSheet .sh-it.ok{color:var(--text3);text-decoration:line-through}
+#tnSheet .sh-it.ok .sh-ck{background:var(--sc);border-color:var(--sc)}
+#tnSheet .sh-tx{flex:1;word-break:break-word}
+#tnSheet .sh-del{background:none;border:none;color:var(--text3);font-size:14px;padding:4px 6px;cursor:pointer}
+#tnSheet .sh-add{display:flex;gap:8px;margin-top:12px}
+#tnSheet .sh-add input{flex:1;background:rgba(255,255,255,.04);border:1px dashed #334155;border-radius:10px;padding:10px;color:var(--text);font-size:14px;outline:none}
+#tnSheet .sh-add button{border:none;border-radius:10px;padding:0 14px;background:var(--sc);color:#03090d;font-weight:800;font-size:18px;cursor:pointer}
+#tnSheet .sh-empty{font-size:12px;color:var(--text3);font-style:italic;padding:6px 2px}
+</style>
 <style id="splash-css">
 #splash{position:fixed;inset:0;z-index:99999;background:#03090d;overflow:hidden;transition:opacity .5s ease}
 #splash.out{opacity:0;pointer-events:none}
@@ -2832,7 +2878,7 @@ function renderMultiLevelCard(t,info,notes){
     var imgFilter=active?'filter:drop-shadow(0 0 10px rgba(255,160,50,0.7)) brightness(1.1)':'';
     var ptsIconBg=info.color;
     var checkStyle=active?'background:#f97316;border-color:#f97316;box-shadow:0 0 6px rgba(249,115,22,0.35)':'';
-    h+='<div class="task-card multi-level'+(active?' done':'')+'" onclick="'+cfg.onclick+'"';
+    h+='<div class="task-card multi-level'+(active?' done':'')+'" data-tid="'+t.id+'" onclick="'+cfg.onclick+'"';
     h+=' style="background:'+cardBg+';border:1px solid '+border+';box-shadow:'+cardShadow+';transition:all 200ms">';
     h+='<div class="card-top">';
     h+='<div class="emoji-wrap" style="background:transparent">';
@@ -2851,7 +2897,7 @@ function renderMultiLevelCard(t,info,notes){
     var hexToRgb=function(hx){var r=parseInt(hx.slice(1,3),16),g=parseInt(hx.slice(3,5),16),b=parseInt(hx.slice(5,7),16);return r+','+g+','+b;};
     var rgb=hexToRgb(col);
     var doneStyle=active?'background:linear-gradient(145deg, rgba('+rgb+',0.82) 0%, rgba('+rgb+',0.55) 55%, rgba('+rgb+',0.38) 100%);box-shadow:0 8px 32px rgba('+rgb+',0.45), 0 2px 8px rgba('+rgb+',0.3), inset 0 1px 0 rgba(255,255,255,0.15);border-color:rgba('+rgb+',0.6);':'';
-    h+='<div class="task-card'+(active?' done':'')+'" onclick="'+cfg.onclick+'" style="'+doneStyle+'">';
+    h+='<div class="task-card'+(active?' done':'')+'" data-tid="'+t.id+'" onclick="'+cfg.onclick+'" style="'+doneStyle+'">';
     h+='<div style="position:absolute;inset:0;border-radius:var(--radius);background:'+(active?'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.08) 0%, transparent 60%)':'transparent')+';pointer-events:none;z-index:1"></div>';
     h+='<div class="card-top">';
     h+='<div class="emoji-wrap" style="background:'+(active?'rgba(255,255,255,0.08)':'transparent')+';position:relative;z-index:2">';
@@ -2923,7 +2969,7 @@ function renderTasks(){
         background:linear-gradient(145deg, rgba(${rgb},0.82) 0%, rgba(${rgb},0.55) 55%, rgba(${rgb},0.38) 100%);
         box-shadow:0 8px 32px rgba(${rgb},0.45), 0 2px 8px rgba(${rgb},0.3), inset 0 1px 0 rgba(255,255,255,0.15);
         border-color:rgba(${rgb},0.6);`:'';
-      html+=`<div class="task-card${done?' done':''}" onclick="toggleTask('${t.id}')" style="${doneStyle}">
+      html+=`<div class="task-card${done?' done':''}" data-tid="${t.id}" onclick="toggleTask('${t.id}')" style="${doneStyle}">
         <div style="position:absolute;inset:0;border-radius:var(--radius);background:${done?`radial-gradient(circle at 30% 25%, rgba(255,255,255,0.08) 0%, transparent 60%)`:'transparent'};pointer-events:none;z-index:1"></div>
         <div class="card-top">
           <div class="emoji-wrap" style="background:${TASK_ICONS[t.id]?(done?'rgba(255,255,255,0.08)':'transparent'):( done?'rgba(255,255,255,0.12)':info.bg)};position:relative;z-index:2">${TASK_ICONS[t.id]?`<img src="${TASK_ICONS[t.id]}" style="width:52px;height:52px;object-fit:contain;${done?'filter:brightness(1.4) drop-shadow(0 0 4px rgba(255,255,255,0.5))':''}">`:t.emoji}</div>
@@ -2948,6 +2994,7 @@ function renderTasks(){
     html+='</div>';
   });
   ts.innerHTML=html;
+  if(typeof _tnSheetTid!=='undefined'&&_tnSheetTid)tnSheetRender();
 }
 
 // ═══════════════════════════════════════════════
@@ -4903,6 +4950,77 @@ function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(
 // ── RENDER ──
 // Interaction: click on note row = toggle done/undone. Buttons: edit + close only.
 function tnSectionHtml(taskId){
+  const dk=gdk(getViewDate());
+  const notes=tnForDay(taskId,dk);
+  if(!notes.length)return '';
+  const log=loadTNLog(dk);
+  const pending=notes.filter(n=>log[n.id]!=='done').length;
+  return `<span class="tn-badge${pending?'':' all-done'}" onclick="event.stopPropagation();tnSheetOpen('${taskId}')">${pending?pending:'\u2713'}</span>`;
+}
+
+// ══ JANELA DA ATIVIDADE (bottom sheet) + toque longo ══
+var _tnSheetTid=null;
+function tnSheetEnsure(){
+  if(document.getElementById('tnSheet'))return;
+  var d=document.createElement('div');d.id='tnSheetDim';d.onclick=tnSheetClose;document.body.appendChild(d);
+  var s=document.createElement('div');s.id='tnSheet';document.body.appendChild(s);
+}
+function tnSheetOpen(tid){
+  tnSheetEnsure();_tnSheetTid=tid;tnSheetRender();
+  requestAnimationFrame(function(){document.getElementById('tnSheetDim').classList.add('open');document.getElementById('tnSheet').classList.add('open');});
+}
+function tnSheetClose(){
+  _tnSheetTid=null;
+  var d=document.getElementById('tnSheetDim'),s=document.getElementById('tnSheet');
+  if(d)d.classList.remove('open');if(s)s.classList.remove('open');
+}
+function tnSheetRender(){
+  var tid=_tnSheetTid,el=document.getElementById('tnSheet');if(!tid||!el)return;
+  var t=TASKS.find(function(x){return x.id===tid;});if(!t)return;
+  var info=CATS[t.cat]||{color:'#a78bfa',label:''};
+  var card=document.querySelector('#taskSections .task-card[data-tid="'+tid+'"]');
+  var done=!!(card&&card.classList.contains('done'));
+  var ptsEl=card&&card.querySelector('.task-pts');
+  var pts=ptsEl?ptsEl.textContent.replace(/[^0-9+\-]/g,''):String(t.pts);
+  var icon=TASK_ICONS[tid]||(card&&card.querySelector('.emoji-wrap img')?card.querySelector('.emoji-wrap img').getAttribute('src'):'');
+  var dk=gdk(getViewDate()),notes=tnForDay(tid,dk),log=loadTNLog(dk),isToday=isViewingToday();
+  var pend=notes.filter(function(n){return log[n.id]!=='done';}).length;
+  el.style.setProperty('--sc',info.color);
+  var h='<div class="sh-grab"></div><div class="sh-top">'+(icon?'<img src="'+icon+'">':'<div class="sh-emo">'+(t.emoji||'')+'</div>')+
+    '<div><div class="sh-n">'+escHtml(t.name)+'</div><div class="sh-m"><span class="sh-pill">'+escHtml(info.label.split(' ')[0].toUpperCase())+'</span><span>+'+pts+' pts</span></div></div></div>';
+  h+='<button class="sh-done'+(done?' on':'')+'" onclick="tnSheetToggleDone()">'+(done?'\u2713 Conclu\u00edda':'Marcar como feita')+'</button>';
+  h+='<div class="sh-l">Tarefas'+(notes.length?' \u00b7 '+pend+' pendente'+(pend===1?'':'s'):'')+'</div>';
+  if(!notes.length)h+='<div class="sh-empty">Nenhuma tarefa nesta atividade.</div>';
+  notes.forEach(function(n){
+    var ok=log[n.id]==='done';
+    h+='<div class="sh-it'+(ok?' ok':'')+'" onclick="tnToggle(\''+tid+'\',\''+n.id+'\')"><span class="sh-ck">'+(ok?'\u2713':'')+'</span><span class="sh-tx">'+escHtml(n.text)+'</span>'+
+       '<button class="sh-del" onclick="event.stopPropagation();tnDelete(\''+tid+'\',\''+n.id+'\')">\u2715</button></div>';
+  });
+  if(isToday){
+    h+='<div class="sh-add"><input id="tn-input-'+tid+'" maxlength="120" placeholder="Nova tarefa\u2026" onkeydown="if(event.key===\'Enter\'){event.preventDefault();tnAdd(\''+tid+'\');}"><button onclick="tnAdd(\''+tid+'\')">+</button></div>';
+  }
+  el.innerHTML=h;
+}
+function tnSheetToggleDone(){
+  var card=document.querySelector('#taskSections .task-card[data-tid="'+_tnSheetTid+'"]');
+  if(card)card.click();
+  setTimeout(tnSheetRender,60);
+}
+(function(){
+  var timer=null,sx=0,sy=0,fired=false,firedAt=0;
+  function host(){return document.getElementById('taskSections');}
+  document.addEventListener('pointerdown',function(e){
+    var c=e.target.closest&&e.target.closest('#taskSections .task-card[data-tid]');if(!c)return;
+    fired=false;sx=e.clientX;sy=e.clientY;clearTimeout(timer);
+    timer=setTimeout(function(){fired=true;firedAt=Date.now();if(navigator.vibrate)navigator.vibrate(15);tnSheetOpen(c.getAttribute('data-tid'));},480);
+  },true);
+  ['pointerup','pointercancel'].forEach(function(ev){document.addEventListener(ev,function(){clearTimeout(timer);},true);});
+  document.addEventListener('pointermove',function(e){if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10)clearTimeout(timer);},true);
+  document.addEventListener('click',function(e){if(fired&&e.isTrusted&&Date.now()-firedAt<1500){e.stopPropagation();e.preventDefault();}fired=false;},true);
+  document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('#taskSections .task-card'))e.preventDefault();},true);
+})();
+
+function tnSectionHtmlOld(taskId){
   const dk=gdk(getViewDate());
   const notes=tnForDay(taskId,dk);
   const log=loadTNLog(dk);
