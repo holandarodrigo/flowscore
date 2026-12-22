@@ -1901,18 +1901,18 @@ const MILESTONES=[
 function getStreakMilestone(n){ // n=1..5 = deuses, n≥6 = Olympus repeating
   const names=[
     null,
-    {label:'Hermes Streak',  emoji:'⚡', id:'s5'},   // tier 1 → dia 6
-    {label:'Ares Streak',    emoji:'⚔️', id:'s10'},   // tier 2 → dia 12
-    {label:'Apolo Streak',   emoji:'☀️', id:'s15'},   // tier 3 → dia 18
-    {label:'Poseidon Streak',emoji:'🔱', id:'s20'},   // tier 4 → dia 24
-    {label:'Zeus Streak',    emoji:'⚡', id:'s25'},   // tier 5 → dia 30
+    {label:'Hermes Streak',  emoji:'⚡', id:'s5'},   // 5 dias completos → crédito no próximo dia ativo
+    {label:'Ares Streak',    emoji:'⚔️', id:'s10'},   // 10 dias
+    {label:'Apolo Streak',   emoji:'☀️', id:'s15'},   // 15 dias
+    {label:'Poseidon Streak',emoji:'🔱', id:'s20'},   // 20 dias
+    {label:'Zeus Streak',    emoji:'⚡', id:'s25'},   // 25 dias
   ];
   if(n<=5){
     const entry=names[n];
-    return{id:entry.id, days:n*6, label:entry.label, bonus:n*200, streakN:n, isOlympus:false};
+    return{id:entry.id, days:n*5, label:entry.label, bonus:n*200, streakN:n, isOlympus:false};
   }
-  // Tier 6+ = Olympus (dia 36, 42, 48...) — bonus = tier * 200 (linear forever)
-  const olympusDay=n*6; // 36, 42, 48...
+  // Tier 6+ = Olympus (dia 30, 35, 40...) — bonus = tier * 200 (linear, sem teto)
+  const olympusDay=n*5;
   return{id:'sol', days:olympusDay, label:`Olympus Streak 🏛️`, bonus:n*200, streakN:n, isOlympus:true};
 }
 
@@ -2481,7 +2481,7 @@ function calcBestStreak(){
       const isT=cur.getTime()===today.getTime();
       const k=gdk(cur);
       const off=isT?todayState.dayOff:(h[k]&&h[k].dayOff);
-      if(off){run=0;}
+      if(off){/* folga: neutra */}
       else{
         const p=isT?pctFor(todayState):((h[k]&&h[k].pct)||0);
         if(p>=100){run++;if(run>best)best=run;}else run=0;
@@ -2502,7 +2502,7 @@ function calcCurrentStreak(){
     if(d.getDay()===0&&!sundayProductiveMode)continue; // skip sunday unless productive mode
     const k=gdk(d),isT=i===0;
     const off=isT?tState.dayOff:h[k]?.dayOff;
-    if(off){if(isT)continue;else break;} // today's dayoff doesn't break streak
+    if(off)continue; // folga é neutra: mantém a sequência viva (hoje ou no passado)
     const dayPct=isT?pctFor(tState):(h[k]?.pct||0);
     if(dayPct>=100)streak++;
     else if(!isT)break;
@@ -2513,7 +2513,7 @@ function calcCurrentStreak(){
 
 // Which streak milestone tiers have been earned for a given streak count
 function earnedStreakTiers(streakDays){
-  return Math.floor(streakDays/6); // tier 1=6days, tier 2=12days, etc.
+  return Math.floor(streakDays/5); // marco a cada 5 dias completos
 }
 
 function recomputeBonus(s, dObj){
@@ -2538,17 +2538,9 @@ function recomputeBonus(s, dObj){
     // Medal store cleanup is handled by evalAndAwardMedals (bidirectional sync)
   }
 
-  // ── Streak milestones — pontos só de tiers conquistados HOJE ──
+  // ── Streak: créditos pagos NESTE dia (o motor de streak define s.streakBonusEarned) ──
   const taskPts=s.bonusEarned.reduce((a,id)=>{const m=MILESTONES.find(m=>m.id===id);return a+(m?m.bonus:0)},0);
-  // prevEarned: tiers ganhos em dias anteriores (não contam hoje)
-  const todayK=gdk(dObj);
-  const hh=loadHistory();
-  const prevE=new Set();
-  Object.entries(hh).forEach(([k,v])=>{
-    if(k<todayK&&Array.isArray(v.streakTiersEarned))v.streakTiersEarned.forEach(t=>prevE.add(t));
-  });
-  const newTiers=(s.streakBonusEarned||[]).filter(t=>!prevE.has(t));
-  const streakPts=newTiers.reduce((a,tier)=>a+getStreakMilestone(tier).bonus,0);
+  const streakPts=(s.streakBonusEarned||[]).reduce((a,tier)=>a+getStreakMilestone(tier).bonus,0);
   // recordPts é mantido por evalAndAwardMedals = soma das medalhas de recorde EXIBIDAS
   const sprintPts=(Array.isArray(s.sprints)?s.sprints.length:0)*5;
   s.bonusPts=taskPts+streakPts+(s.recordPts||0)+sprintPts;
@@ -2592,57 +2584,56 @@ function toggleTask(id){
   render();
 }
 
-// Recomputes streak for today after any task toggle (past or present).
-// bonusPts from streak = only tiers earned for the FIRST time today.
-function syncStreakAndHistory(){
-  const today=todayBrasilia();
-  const todayKey=gdk(today);
-  const todayState=loadStateFor(today);
-  if(todayState.dayOff)return;
-  if(!todayState.streakBonusEarned)todayState.streakBonusEarned=[];
-
-  const streak=calcCurrentStreak();
-  const currentTier=earnedStreakTiers(streak);
-
-  // Remove tiers above current streak (broken)
-  todayState.streakBonusEarned=todayState.streakBonusEarned.filter(t=>t<=currentTier);
-
-  // Add newly earned tiers
-  const maxEarned=todayState.streakBonusEarned.length>0?Math.max(...todayState.streakBonusEarned):0;
-  for(let t=maxEarned+1;t<=currentTier;t++){
-    todayState.streakBonusEarned.push(t);
-    if(isViewingToday()){
-      const sm=getStreakMilestone(t);
-      showToast(`🔥 ${sm.label} — Bônus +${sm.bonus} pts!`,'bonus');
-      fireParticles();
+// ══ MOTOR DE STREAK ══
+// Refaz a sequência inteira, do primeiro dia do histórico até hoje:
+// - dia ativo com 100% da meta soma 1; dia ativo abaixo de 100% zera (hoje em andamento não zera)
+// - folga e domingo (fora do modo produtivo) são neutros: não contam e não quebram
+// - a cada 5 dias completos (5, 10, 15...) nasce um crédito de n×200 pts, pago no PRÓXIMO dia ativo
+// - medalhas de streak de cada dia = níveis vivos no início do dia
+// Chamado após qualquer mudança (inclusive em dias passados), então tudo é recalculado.
+function streakEngineRun(){
+  const today=todayBrasilia(),todayK=gdk(today),viewK=gdk(getViewDate());
+  const H=loadHistory(),keys=Object.keys(H).sort();
+  let start=keys.length?new Date(keys[0]+'T00:00:00'):new Date(today);
+  if(start>today)start=new Date(today);
+  const ms=loadMedalsStore();
+  const ids={1:'s5',2:'s10',3:'s15',4:'s20',5:'s25'},SIDS=['s5','s10','s15','s20','s25','sol'];
+  const silent=window._silentMigration;window._silentMigration=true;
+  let run=0,pending=[],todayNew=[],msChanged=false;
+  try{
+    for(let d=new Date(start);d<=today;d.setDate(d.getDate()+1)){
+      const k=gdk(d),isT=k===todayK;
+      if(d.getDay()===0&&!sundayProductiveMode)continue;
+      const raw=localStorage.getItem(dayKeyFor(d));
+      let st=loadStateFor(d);
+      const runAtStart=run;
+      // medalhas de streak vivas no início do dia (inclusive em folga)
+      {const tier=Math.floor(runAtStart/5),cur=ms[k]||[],arr=cur.filter(id=>!SIDS.includes(id));
+       for(let t=1;t<=Math.min(tier,5);t++)arr.push(ids[t]);if(tier>=6)arr.push('sol');
+       if(JSON.stringify(arr)!==JSON.stringify(cur)&&(arr.length||ms[k])){ms[k]=arr;msChanged=true;}}
+      if(st.dayOff)continue; // neutro: crédito pendente segue para o próximo dia ativo
+      const paid=pending;pending=[];
+      const prevPaid=(st.streakBonusEarned||[]).slice();
+      const before=JSON.stringify([prevPaid,st.bonusPts||0]);
+      st.streakBonusEarned=paid.slice();
+      st=recomputeBonus(st,new Date(d));
+      if(isT)todayNew=paid.filter(t=>!prevPaid.includes(t));
+      if(JSON.stringify([st.streakBonusEarned,st.bonusPts||0])!==before&&(raw||paid.length)){
+        saveStateFor(new Date(d),st);persistHistory(new Date(d),st);
+      }
+      // avança a sequência
+      if(pctFor(st)>=100){run++;if(run%5===0)pending.push(run/5);}
+      else if(!isT)run=0;
     }
+  }finally{window._silentMigration=silent;}
+  if(msChanged)saveMedalsStore(ms);
+  state=loadStateFor(getViewDate());
+  if(todayNew.length&&isViewingToday()&&!silent){
+    todayNew.forEach(t=>{const sm=getStreakMilestone(t);showToast(`🔥 ${sm.label} — crédito de +${sm.bonus} pts hoje!`,'bonus');});
+    fireParticles();
   }
-
-  // Which tiers were earned in PREVIOUS days?
-  const h=loadHistory();
-  const prevEarned=new Set();
-  Object.entries(h).forEach(([k,v])=>{
-    if(k<todayKey&&Array.isArray(v.streakTiersEarned)){
-      v.streakTiersEarned.forEach(t=>prevEarned.add(t));
-    }
-  });
-
-  // Persist today's newly earned tiers
-  const newToday=todayState.streakBonusEarned.filter(t=>!prevEarned.has(t));
-  const h2=loadHistory();
-  if(!h2[todayKey])h2[todayKey]={};
-  h2[todayKey].streakTiersEarned=newToday;
-  saveHistory(h2);
-
-  // bonusPts = task bonus + streak bonus only for tiers first earned today
-  const taskPts=todayState.bonusEarned.reduce((a,id)=>{const m=MILESTONES.find(m=>m.id===id);return a+(m?m.bonus:0)},0);
-  const streakPts=newToday.reduce((a,t)=>a+getStreakMilestone(t).bonus,0);
-  todayState.bonusPts=taskPts+streakPts+(todayState.recordPts||0)+(Array.isArray(todayState.sprints)?todayState.sprints.length:0)*5;
-
-  saveStateFor(today,todayState);
-  persistHistory(today,todayState);
-  if(isViewingToday())state=todayState;
 }
+function syncStreakAndHistory(){streakEngineRun();}
 
 function toggleDayOff(){
   const vd=getViewDate();
@@ -2762,11 +2753,7 @@ function renderScore(){
   if(typeof updateScoreHUD==='function') updateScoreHUD();
   // Streak: show bonus points earned from streak milestones
   // Show only streak pts earned today (bonusPts already handles this)
-  const todayK_=gdk(getViewDate());
-  const hDisp=loadHistory();
-  const prevEDisp=new Set();
-  Object.entries(hDisp).forEach(([k,v])=>{if(k<todayK_&&Array.isArray(v.streakTiersEarned))v.streakTiersEarned.forEach(t=>prevEDisp.add(t));});
-  const streakBonusPts=(state.streakBonusEarned||[]).filter(t=>!prevEDisp.has(t)).reduce((a,t)=>a+getStreakMilestone(t).bonus,0);
+  const streakBonusPts=(state.streakBonusEarned||[]).reduce((a,t)=>a+getStreakMilestone(t).bonus,0);
   const heroStreak=document.getElementById('heroStreakDays');
   if(heroStreak){
     heroStreak.textContent='+'+streakBonusPts;
@@ -2823,8 +2810,7 @@ function renderMilestones(){
   const maxTier=earnedStreakTiers(streak);
   for(let t=1;t<=maxTier;t++){
     const sm=getStreakMilestone(t);
-    const earnedThisTier=(state.streakBonusEarned||[]).includes(t);
-    chips.push({earned:earnedThisTier,label:sm.label,sub:`${sm.days}d`,bonus:`+${sm.bonus}`,streak:true});
+    chips.push({earned:true,label:sm.label,sub:`${sm.days}d`,bonus:`+${sm.bonus}`,streak:true});
   }
   // Next streak tier with countdown
   const nextTier=maxTier+1;
@@ -3945,7 +3931,7 @@ function spBestStreakRange(from,to){
     if(cur.getDay()!==0||sundayProductiveMode){
       var isT=cur.getTime()===today.getTime(),k=gdk(cur);
       var off=isT?todayState.dayOff:(h[k]&&h[k].dayOff);
-      if(off){run=0;}
+      if(off){/* folga: neutra */}
       else{var p=isT?pctFor(todayState):((h[k]&&h[k].pct)||0);if(p>=100){run++;if(run>best)best=run;}else run=0;}
     }
     cur.setDate(cur.getDate()+1);
@@ -3965,7 +3951,7 @@ function spPatenteMax(){
     if(cur.getDay()!==0||sundayProductiveMode){
       var off=isT?todayState.dayOff:(h[iso]&&h[iso].dayOff);
       var pc=isT?pctFor(todayState):((h[iso]&&h[iso].pct)||0);
-      if(off){if(!isT)run=0;}else if(pc>=100)run++;else if(!isT)run=0;
+      if(off){/* folga: neutra */}else if(pc>=100)run++;else if(!isT)run=0;
     }
     while(p.rank>-1&&daysBetweenISO(p.last,iso)>=PATENTE_DECAY_DAYS){
       p.rank=Math.max(-1,p.rank-1);
@@ -8081,7 +8067,7 @@ function selecionarBusca(key){
 // Correção única: recalcula o bônus de recorde de todos os dias com a regra revisada
 // (recorde vale se o dia superou os dias ANTERIORES; perde se o próprio dia caiu).
 function recordBonusReconcileAll(){
-  if(localStorage.getItem('fs_recfix_v1'))return 0;
+  if(localStorage.getItem('fs_recfix_v2'))return 0;
   const H=loadHistory(),keys=Object.keys(H).sort(),RB={rec:200,ano:50,mes:20,sem:10};
   const sc=k=>{const v=H[k];return v?(v.recordScore!=null?v.recordScore:v.pts)||0:0;};
   let changed=0;
@@ -8092,9 +8078,13 @@ function recordBonusReconcileAll(){
     const ws=new Date(dt);ws.setDate(dt.getDate()-(dw===0?6:dw-1));const wsK=gdk(ws);
     const before=keys.filter(x=>x<k);
     const per={rec:before,ano:before.filter(x=>x.startsWith(yr)),mes:before.filter(x=>x.startsWith(mo)),sem:before.filter(x=>x>=wsK)};
+    const av=ks=>{const v=ks.filter(x=>!(H[x]&&H[x].dayOff)).map(sc);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0;};
+    const pyK=String(+yr-1),pm=new Date(+yr,+mo.slice(5)-2,1),pmK=gdk(pm).slice(0,7);
+    const pws=new Date(ws);pws.setDate(ws.getDate()-7);const pweK=gdk(new Date(pws.getFullYear(),pws.getMonth(),pws.getDate()+6)),pwsK=gdk(pws);
+    const pav={rec:0,ano:av(keys.filter(x=>x.startsWith(pyK))),mes:av(keys.filter(x=>x.startsWith(pmK))),sem:av(keys.filter(x=>x>=pwsK&&x<=pweK))};
     let pts=0;
     Object.keys(RB).forEach(function(m){
-      const ok=dp>0&&dp>Math.max(0,...per[m].map(sc));
+      const ok=dp>0&&dp>Math.max(0,...per[m].map(sc))&&dp>pav[m];
       const fk='fs_recbonus_'+k+'_'+m;
       if(ok){pts+=RB[m];localStorage.setItem(fk,'1');}else localStorage.removeItem(fk);
     });
@@ -8104,15 +8094,16 @@ function recordBonusReconcileAll(){
       saveStateFor(d,s2);persistHistory(d,s2);changed++;
     }
   });
-  localStorage.setItem('fs_recfix_v1','1');
+  localStorage.setItem('fs_recfix_v2','1');
   return changed;
 }
 setTimeout(function(){
   try{
     window._silentMigration=true;
     const n=recordBonusReconcileAll();
+    streakEngineRun();
     window._silentMigration=false;
-    if(n){state=loadStateFor(getViewDate());render();}
+    state=loadStateFor(getViewDate());render();
   }catch(e){window._silentMigration=false;console.warn('recfix',e);}
 },0);
 // Recalculate streak bonus on every load (catches corrections made to past days)
@@ -8450,31 +8441,7 @@ function evalAndAwardMedals(){
     ms[dateKey]=ms[dateKey].filter(x=>x!=='meta');
   }
 
-  // ── STREAK MEDALS ──
-  // Rule B: past day store is FROZEN — only update streak medals when viewing TODAY.
-  // Editing a past day never retroactively injects or removes streak medals.
-  const allStreakIds=['s5','s10','s15','s20','s25','sol'];
-  if(isToday){
-    const streak=calcCurrentStreak();
-    const activeTier=earnedStreakTiers(streak);
-    if(activeTier===0){
-      const hadStreak=ms[dateKey].some(id=>allStreakIds.includes(id));
-      ms[dateKey]=ms[dateKey].filter(id=>!allStreakIds.includes(id));
-      if(hadStreak)showToast('Streak quebrado — medalhas removidas','');
-    } else {
-      const tierToId={1:'s5',2:'s10',3:'s15',4:'s20',5:'s25'};
-      // remove tiers acima do atual (ex.: tarefa desmarcada no mesmo dia)
-      for(let t=Math.min(activeTier,5)+1;t<=5;t++){ms[dateKey]=ms[dateKey].filter(id=>id!==tierToId[t]);}
-      if(activeTier<6)ms[dateKey]=ms[dateKey].filter(id=>id!=='sol');
-      for(let t=1;t<=Math.min(activeTier,5);t++){
-        const mid=tierToId[t];
-        if(!ms[dateKey].includes(mid)){ms[dateKey].push(mid);newMedals.push(mid);}
-      }
-      if(activeTier>=6&&!ms[dateKey].includes('sol')){
-        ms[dateKey].push('sol');newMedals.push('sol');
-      }
-    }
-  }
+  // ── STREAK MEDALS ── definidas pelo motor de streak (streakEngineRun)
   // On past days: show whatever streak medals were already stored (frozen history)
   // No add/remove of streak medals for past days.
 
@@ -8497,7 +8464,18 @@ function evalAndAwardMedals(){
   function maxOther(keys){
     return Math.max(...keys.filter(k=>k!==dateKey).map(function(k){var h=allHistory[k];return h?(h.recordScore!=null?h.recordScore:h.pts):0;}).filter(v=>!isNaN(v)),0);
   }
-  function holdsRecord(keys){ return dayPts>0 && dayPts>maxOther(keys); }
+  // Média diária do período ANTERIOR (semana/mês/ano passado) — evita recorde "de graça" no 1º dia do período
+  function avgOf(ks){const v=ks.map(function(k){var h=allHistory[k];return h&&!h.dayOff?(h.recordScore!=null?h.recordScore:h.pts)||0:null;}).filter(x=>x!==null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0;}
+  function prevAvg(mid){
+    if(mid==='rec')return 0;
+    const d0=new Date(vd);d0.setHours(12,0,0,0);
+    if(mid==='ano'){const py=String(d0.getFullYear()-1);return avgOf(allKeys.filter(k=>k.startsWith(py)));}
+    if(mid==='mes'){const pm=new Date(d0.getFullYear(),d0.getMonth()-1,1);const pk=gdk(pm).slice(0,7);return avgOf(allKeys.filter(k=>k.startsWith(pk)));}
+    const dw=d0.getDay(),mon=new Date(d0);mon.setDate(d0.getDate()-(dw===0?6:dw-1)-7);const sun=new Date(mon);sun.setDate(mon.getDate()+6);
+    const a=gdk(mon),b=gdk(sun);return avgOf(allKeys.filter(k=>k>=a&&k<=b));
+  }
+  const PAVG={rec:0,ano:prevAvg('ano'),mes:prevAvg('mes'),sem:prevAvg('sem')};
+  function holdsRecord(keys,mid){ return dayPts>0 && dayPts>maxOther(keys) && dayPts>PAVG[mid]; }
 
   const yr=dateKey.substring(0,4);
   const moK=dateKey.substring(0,7);
@@ -8514,7 +8492,7 @@ function evalAndAwardMedals(){
 
   // Exibição da MEDALHA = dono atual do recorde (anda pro novo dono quando superado / sai se zerado)
   recIds.forEach(function(mid){
-    const should=holdsRecord(periodKeys[mid]);
+    const should=holdsRecord(periodKeys[mid],mid);
     const has=rms[dateKey].includes(mid);
     if(should&&!has){rms[dateKey].push(mid);newMedals.push(mid);}
     else if(!should&&has){rms[dateKey]=rms[dateKey].filter(x=>x!==mid);}
@@ -8531,7 +8509,7 @@ function evalAndAwardMedals(){
     }
     let earnedPts=0;
     recIds.forEach(function(mid){
-      const ok=dayPts>0&&dayPts>maxBefore(periodKeys[mid]);
+      const ok=dayPts>0&&dayPts>maxBefore(periodKeys[mid])&&dayPts>PAVG[mid];
       const fk='fs_recbonus_'+dateKey+'_'+mid;
       if(ok){earnedPts+=RBx[mid];if(!localStorage.getItem(fk))localStorage.setItem(fk,'1');}
       else if(localStorage.getItem(fk))localStorage.removeItem(fk);
