@@ -1754,7 +1754,9 @@ function toggleSprint(cat) {
     state.sprints.push(cat);
     state.bonusPts = (state.bonusPts || 0) + 5;
   }
+  state = recomputeBonus(state, getViewDate());
   saveStateFor(getViewDate(), state);
+  persistHistory(getViewDate(), state);
   renderTasks();
   renderScore();
 }
@@ -2471,7 +2473,7 @@ function calcBestStreak(){
   const todayState=loadStateFor(today);
   const keys=Object.keys(h).sort();
   if(!keys.length)return 0;
-  const first=new Date(keys[0]+'T12:00:00');
+  const first=new Date(keys[0]+'T00:00:00');
   let best=0,run=0;
   const cur=new Date(first);
   while(cur<=today){
@@ -2493,14 +2495,15 @@ function calcBestStreak(){
 function calcCurrentStreak(){
   const h=loadHistory();
   const today=todayBrasilia();
+  const tState=isViewingToday()?state:loadStateFor(today);
   let streak=0;
   for(let i=0;i<=3650;i++){
     const d=new Date(today);d.setDate(d.getDate()-i);
     if(d.getDay()===0&&!sundayProductiveMode)continue; // skip sunday unless productive mode
     const k=gdk(d),isT=i===0;
-    const off=isT?state.dayOff:h[k]?.dayOff;
+    const off=isT?tState.dayOff:h[k]?.dayOff;
     if(off){if(isT)continue;else break;} // today's dayoff doesn't break streak
-    const dayPct=isT?pctFor(state):(h[k]?.pct||0);
+    const dayPct=isT?pctFor(tState):(h[k]?.pct||0);
     if(dayPct>=100)streak++;
     else if(!isT)break;
     // if today not yet 100%, streak still counts previous days
@@ -2547,7 +2550,8 @@ function recomputeBonus(s, dObj){
   const newTiers=(s.streakBonusEarned||[]).filter(t=>!prevE.has(t));
   const streakPts=newTiers.reduce((a,tier)=>a+getStreakMilestone(tier).bonus,0);
   // recordPts é mantido por evalAndAwardMedals = soma das medalhas de recorde EXIBIDAS
-  s.bonusPts=taskPts+streakPts+(s.recordPts||0);
+  const sprintPts=(Array.isArray(s.sprints)?s.sprints.length:0)*5;
+  s.bonusPts=taskPts+streakPts+(s.recordPts||0)+sprintPts;
   return s;
 }
 
@@ -2633,7 +2637,7 @@ function syncStreakAndHistory(){
   // bonusPts = task bonus + streak bonus only for tiers first earned today
   const taskPts=todayState.bonusEarned.reduce((a,id)=>{const m=MILESTONES.find(m=>m.id===id);return a+(m?m.bonus:0)},0);
   const streakPts=newToday.reduce((a,t)=>a+getStreakMilestone(t).bonus,0);
-  todayState.bonusPts=taskPts+streakPts+(todayState.recordPts||0);
+  todayState.bonusPts=taskPts+streakPts+(todayState.recordPts||0)+(Array.isArray(todayState.sprints)?todayState.sprints.length:0)*5;
 
   saveStateFor(today,todayState);
   persistHistory(today,todayState);
