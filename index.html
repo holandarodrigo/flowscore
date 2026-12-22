@@ -3115,27 +3115,29 @@ function computeTrends(){
   const START=new Date(PROJECT_START);START.setHours(0,0,0,0);
   function avg(arr){return arr.length>0?arr.reduce((a,v)=>a+v,0)/arr.length:null;}
   function work(d){return d.getDay()!==0||sundayProductiveMode;}
+  function isOff(d){const e=getEntryForDate(d,h,today,todayState);return !!(e&&e.dayOff);}
   function dayPts(d){const e=getEntryForDate(d,h,today,todayState);return e&&!e.dayOff?(e.pts||0):0;}
   // ── D: ontem vs médias dos dias anteriores (só dias desde o início do app) ──
   const yest=new Date(today);yest.setDate(today.getDate()-1);
-  while(!work(yest))yest.setDate(yest.getDate()-1);
+  while(!work(yest)||isOff(yest))yest.setDate(yest.getDate()-1);
   const dVal=dayPts(yest),dSeries=[],dLabels=[];
   const dd=new Date(yest);dd.setDate(dd.getDate()-1);
-  while(dSeries.length<21&&dd>=START){if(work(dd)){dSeries.unshift(dayPts(dd));dLabels.unshift(dd.getDate()+'/'+(dd.getMonth()+1));}dd.setDate(dd.getDate()-1);}
+  while(dSeries.length<21&&dd>=START){if(work(dd)&&!isOff(dd)){dSeries.unshift(dayPts(dd));dLabels.unshift(dd.getDate()+'/'+(dd.getMonth()+1));}dd.setDate(dd.getDate()-1);}
   // ── S: semana passada vs semanas anteriores (semanas que começam após o início) ──
   function mondayOf(d){const m=new Date(d);m.setDate(d.getDate()-(d.getDay()===0?6:d.getDay()-1));m.setHours(0,0,0,0);return m;}
-  function weekTotal(mon){let s=0;const d=new Date(mon);for(let i=0;i<7;i++){if(work(d))s+=dayPts(d);d.setDate(d.getDate()+1);}return s;}
+  // total normalizado pelos dias ativos: folga não derruba a semana
+  function weekTotal(mon){let s=0,nom=0,off=0;const d=new Date(mon);for(let i=0;i<7;i++){if(work(d)&&d>=START){nom++;if(isOff(d))off++;else s+=dayPts(d);}d.setDate(d.getDate()+1);}return nom-off>0?Math.round(s*nom/(nom-off)):null;}
   const lastMon=mondayOf(today);lastMon.setDate(lastMon.getDate()-7);
   const sVal=weekTotal(lastMon),sSeries=[],sLabels=[];
   const wm=new Date(lastMon);wm.setDate(wm.getDate()-7);
-  while(sSeries.length<21&&wm>=START){sSeries.unshift(weekTotal(wm));sLabels.unshift(wm.getDate()+'/'+(wm.getMonth()+1));wm.setDate(wm.getDate()-7);}
+  while(sSeries.length<21&&wm>=START){const v=weekTotal(wm);if(v!==null){sSeries.unshift(v);sLabels.unshift(wm.getDate()+'/'+(wm.getMonth()+1));}wm.setDate(wm.getDate()-7);}
   // ── M: mês passado vs meses anteriores (meses inteiros após o início) ──
   const MN=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-  function monthTotal(y,m){let s=0;const d=new Date(y,m,1);while(d.getMonth()===m){if(work(d))s+=dayPts(d);d.setDate(d.getDate()+1);}return s;}
+  function monthTotal(y,m){let s=0,nom=0,off=0;const d=new Date(y,m,1);while(d.getMonth()===m){if(work(d)&&d>=START){nom++;if(isOff(d))off++;else s+=dayPts(d);}d.setDate(d.getDate()+1);}return nom-off>0?Math.round(s*nom/(nom-off)):null;}
   let ly=today.getFullYear(),lm=today.getMonth()-1;if(lm<0){lm=11;ly--;}
   const mVal=monthTotal(ly,lm),mSeries=[],mLabels=[];
   let py=ly,pm=lm-1;
-  while(mSeries.length<12){if(pm<0){pm=11;py--;}if(new Date(py,pm,1)<START)break;mSeries.unshift(monthTotal(py,pm));mLabels.unshift(MN[pm]);pm--;}
+  while(mSeries.length<12){if(pm<0){pm=11;py--;}if(new Date(py,pm,1)<START)break;const v=monthTotal(py,pm);if(v!==null){mSeries.unshift(v);mLabels.unshift(MN[pm]);}pm--;}
   function ind(v,a,b){if(a===null||b===null)return{a:'◆',c:'#6b7280',t:'Sem histórico suficiente'};
     if(v>a&&v>b)return{a:'↑',c:'#22c55e',t:'Acima das duas médias — alta'};
     if(v<a&&v<b)return{a:'↓',c:'#ef4444',t:'Abaixo das duas médias — queda'};
@@ -3145,7 +3147,7 @@ function computeTrends(){
     {k:'S',name:'Semana',per:'Semana passada (desde '+lastMon.getDate()+'/'+(lastMon.getMonth()+1)+')',val:sVal,series:sSeries,labels:sLabels,sN:5,lN:21,unit:'semanas'},
     {k:'M',name:'Mês',per:'Mês passado ('+MN[lm]+')',val:mVal,series:mSeries,labels:mLabels,sN:3,lN:12,unit:'meses'}
   ];
-  r.forEach(function(x){x.maS=avg(x.series.slice(-x.sN));x.maL=avg(x.series.slice(-x.lN));x.ind=ind(x.val,x.maS,x.maL);});
+  r.forEach(function(x){if(x.val===null)x.val=0;x.maS=avg(x.series.slice(-x.sN));x.maL=avg(x.series.slice(-x.lN));x.ind=ind(x.val,x.maS,x.maL);});
   return r;
 }
 
@@ -3176,7 +3178,7 @@ function openTrendDetail(){
   }
   let h='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:20px;font-weight:800">Tendência</div>'
     +'<button onclick="closeTrendDetail()" style="width:30px;height:30px;border-radius:8px;border:1px solid var(--border2);background:var(--surface2);color:var(--text2)">✕</button></div>'
-    +'<div style="font-size:11.5px;color:var(--text3);line-height:1.45;margin-bottom:10px">Cada símbolo compara um período já fechado com a média dos anteriores (só desde o início do app). '
+    +'<div style="font-size:11.5px;color:var(--text3);line-height:1.45;margin-bottom:10px">Cada símbolo compara um período já fechado com a média dos anteriores (só desde o início do app). Folgas não contam: semana e mês são ajustados pelos dias ativos. '
     +'<b style="color:#22c55e">↑</b> acima das duas médias · <b style="color:#ef4444">↓</b> abaixo das duas · <b style="color:#eab308">◆</b> entre elas · <b style="color:#6b7280">◆</b> histórico insuficiente.</div>';
   r.forEach(function(x){
     h+='<div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px">'
@@ -3232,7 +3234,7 @@ function renderStreakCards(){
     if(d.getDay()===0&&!sundayProductiveMode)continue;
     const isT=i===0;
     const off=isT?todayState.dayOff:h[gdk(d)]?.dayOff;
-    if(off){if(isT)continue;else break;}
+    if(off)continue; // folga neutra
     const dayPct=isT?pctFor(todayState):(h[gdk(d)]?.pct||0);
     if(dayPct>=100)streak++;
     else if(!isT)break;
@@ -3257,7 +3259,7 @@ function renderStreakCards(){
     if((cur.getDay()!==0||sundayProductiveMode)&&isAfterProjectStart(cur)){
       const isT=cur.getTime()===today.getTime();
       const off=isT?todayState.dayOff:h[gdk(cur)]?.dayOff;
-      if(off){run=0;}
+      if(off){/* folga neutra */}
       else{
         const p=isT?pctFor(todayState):(h[gdk(cur)]?.pct||0);
         if(p>=100){run++;if(run>best)best=run;}else run=0;
@@ -3304,6 +3306,7 @@ function renderChart(){
   const sumRow=document.getElementById('summaryRow');
   const mn=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
   const dl=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  function makeBuckets(start,end){
   let buckets=[];
 
   if(dashGran==='day'){
@@ -3335,7 +3338,8 @@ function renderChart(){
         const mon=new Date(cur2);const dow=cur2.getDay();mon.setDate(cur2.getDate()-(dow===0?6:dow-1));
         const wk=gdk(mon);
         const entry=getEntryForDate(cur2,h,today,todayState);
-        if(!weeks[wk])weeks[wk]={pts:0,ptsInPeriod:0,label:`${mon.getDate()}/${mon.getMonth()+1}`,isToday:false,dateStr:wk,type:'week',inPeriod:false,hitGoal:false};
+        if(!weeks[wk])weeks[wk]={pts:0,ptsInPeriod:0,label:`${mon.getDate()}/${mon.getMonth()+1}`,isToday:false,dateStr:wk,type:'week',inPeriod:false,hitGoal:false,nom:0,off:0};
+        weeks[wk].nom++;if(entry&&entry.dayOff)weeks[wk].off++;
         if(entry&&!entry.dayOff){
           weeks[wk].pts+=entry.pts||0;
           // For total: only count days inside the period bounds
@@ -3353,7 +3357,8 @@ function renderChart(){
       if((cur.getDay()!==0||sundayProductiveMode)&&isAfterProjectStart(cur)){
         const mk=`${cur.getFullYear()}-${String(cur.getMonth()).padStart(2,'0')}`;
         const entry=getEntryForDate(cur,h,today,todayState);
-        if(!months[mk])months[mk]={pts:0,label:`${mn[cur.getMonth()]} ${cur.getFullYear()}`,isToday:false,dateStr:`${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,'0')}-01`,type:'month'};
+        if(!months[mk])months[mk]={pts:0,label:`${mn[cur.getMonth()]} ${cur.getFullYear()}`,isToday:false,dateStr:`${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,'0')}-01`,type:'month',nom:0,off:0};
+        months[mk].nom++;if(entry&&entry.dayOff)months[mk].off++;
         if(entry&&!entry.dayOff)months[mk].pts+=entry.pts||0;
         if(cur.getTime()===today.getTime())months[mk].isToday=true;
       }
@@ -3375,6 +3380,10 @@ function renderChart(){
     }
     buckets=Object.values(years);
   }
+  return buckets;
+  }
+  let buckets=makeBuckets(start,end);
+  const FULL=makeBuckets(new Date(PROJECT_START),end);
 
   if(!buckets.length){
     chart.innerHTML='<div style="color:var(--text3);font-size:12px;padding:20px">Sem dados no período</div>';
@@ -3426,21 +3435,31 @@ function renderChart(){
   </div>`;
 
   // MA dinâmica por granularidade
+  // - usa a série completa desde o início do app (a média não recomeça a cada filtro)
+  // - período em andamento (hoje / semana / mês atual) fica fora
+  // - semana e mês normalizados pelos dias ativos (folga e início parcial não puxam a média)
   function isCurrentPeriodIncomplete(bucket){
     if(!bucket.isToday) return false;
-    if(dashGran==='week'||dashGran==='year') return true;
     if(dashGran==='month'){
       const d=todayBrasilia();
       return d.getDate()<new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
     }
-    return false;
+    return true;
   }
+  function normVal(b){
+    if(b.pts===null) return null;
+    if(b.nom!==undefined){const act=b.nom-b.off;if(act<=0)return null;return (b.pts||0)*b.nom/act;}
+    return b.pts||0;
+  }
+  const FULLIDX={};FULL.forEach(function(b,i){FULLIDX[b.dateStr]=i;});
   function calcMM(bkts,N){
-    return bkts.map((b,i)=>{
+    return bkts.map(b=>{
       if(isCurrentPeriodIncomplete(b)) return null;
+      const i=FULLIDX[b.dateStr];if(i===undefined) return null;
       const valid=[];
       for(let j=i;j>=0&&valid.length<N;j--){
-        if(bkts[j].pts!==null&&!isCurrentPeriodIncomplete(bkts[j])) valid.push(bkts[j].pts||0);
+        const v=FULL[j];if(isCurrentPeriodIncomplete(v))continue;
+        const nv=normVal(v);if(nv!==null)valid.push(nv);
       }
       return valid.length>0?valid.reduce((a,v)=>a+v,0)/valid.length:null;
     });
@@ -3522,7 +3541,8 @@ function renderChart(){
     if(b.pts===null)return`<div class="bar-col" style="width:${barW}px;flex:none;height:${CHART_H}px"><div class="bar" style="height:4px;background:rgba(251,146,60,0.2);border-radius:4px;width:100%;margin-top:${CHART_H-4}px"></div></div>`;
     const pts=b.pts||0;
     const hh=pts>0?Math.max(4,Math.round(pts/maxV*CHART_H)):3;
-    const hitGoal=pts>=PERIOD_GOAL;
+    const bGoal=(b.nom!==undefined)?DAILY_GOAL*Math.max(0,b.nom-b.off):PERIOD_GOAL;
+    const hitGoal=bGoal>0&&pts>=bGoal;
     const grad=b.isToday
       ?'linear-gradient(180deg,var(--accent2),var(--accent))'
       :hitGoal
@@ -8097,7 +8117,30 @@ function recordBonusReconcileAll(){
   localStorage.setItem('fs_recfix_v2','1');
   return changed;
 }
-setTimeout(function(){
+// Cópia de segurança local (IndexedDB, fora da sincronização) antes do primeiro recálculo do motor
+function fsSnapshotIDB(tag){
+  return new Promise(function(res){
+    try{
+      const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('fs_'))data[k]=localStorage.getItem(k);}
+      const rq=indexedDB.open('flowscore-backup',1);
+      rq.onupgradeneeded=function(){rq.result.createObjectStore('snapshots');};
+      rq.onsuccess=function(){try{const tx=rq.result.transaction('snapshots','readwrite');tx.objectStore('snapshots').put({at:new Date().toISOString(),data:data},tag);tx.oncomplete=function(){res(true);};tx.onerror=function(){res(false);};}catch(e){res(false);}};
+      rq.onerror=function(){res(false);};
+    }catch(e){res(false);}
+  });
+}
+function fsRestoreSnapshot(tag){
+  const rq=indexedDB.open('flowscore-backup',1);
+  rq.onupgradeneeded=function(){rq.result.createObjectStore('snapshots');};
+  rq.onsuccess=function(){const g=rq.result.transaction('snapshots').objectStore('snapshots').get(tag||'pre-motor-v1');
+    g.onsuccess=function(){const v=g.result;if(!v){alert('Cópia não encontrada');return;}
+      if(!confirm('Restaurar a cópia de '+v.at+'? Os dados atuais serão substituídos.'))return;
+      Object.keys(v.data).forEach(function(k){localStorage.setItem(k,v.data[k]);});
+      localStorage.setItem('fs_engine_v1','skip');location.reload();};};
+}
+setTimeout(async function(){
+  if(!localStorage.getItem('fs_engine_v1')){await fsSnapshotIDB('pre-motor-v1');localStorage.setItem('fs_engine_v1','1');}
+  if(localStorage.getItem('fs_engine_v1')==='skip')return;
   try{
     window._silentMigration=true;
     const n=recordBonusReconcileAll();
@@ -8377,9 +8420,9 @@ const MEDAL_DEFS={
   s25:  {cls:'zeus',    icon:'⚡',sigla:'zeus',  title:'Zeus Streak — 25 dias'},
   meta: {cls:'meta',    icon:'✅',sigla:'msn',   title:'Missão Cumprida — 500pts'},
   rec:  {cls:'rec',     icon:'🏆',sigla:'REC',   title:'Recorde Histórico'},
-  sem:  {cls:'sem',     icon:'⭐',sigla:'SEM',   title:'Melhor Semana'},
-  mes:  {cls:'mes',     icon:'⭐⭐',sigla:'MÊS',   title:'Melhor Mês'},
-  ano:  {cls:'ano',     icon:'⭐⭐⭐',sigla:'ANO',   title:'Melhor Ano'},
+  sem:  {cls:'sem',     icon:'⭐',sigla:'SEM',   title:'Melhor Dia da Semana'},
+  mes:  {cls:'mes',     icon:'⭐⭐',sigla:'MÊS',   title:'Melhor Dia do Mês'},
+  ano:  {cls:'ano',     icon:'⭐⭐⭐',sigla:'ANO',   title:'Melhor Dia do Ano'},
   sol:  {cls:'sol',     icon:'🏛️',sigla:'OLY',   title:'Olympus Streak'},
 };
 
