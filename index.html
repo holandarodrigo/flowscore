@@ -817,6 +817,11 @@ if (_auth) _auth.onAuthStateChanged(async user => {
 .fs-cal-d.is-today{box-shadow:0 0 0 2px var(--orange) inset}
 .fs-cal-d.cur.is-today{box-shadow:0 0 0 2px #fff inset}
 .fs-cal-d.today{color:var(--orange);font-weight:700}
+.fs-cal-d.shield{background:rgba(124,196,255,.12);color:#7cc4ff;border:1px solid rgba(124,196,255,.55)}
+.fs-shields{display:inline-flex;gap:2px;vertical-align:middle;margin-left:6px}
+.fs-wkbox{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;background:#13131b}
+.fs-wk-h{display:flex;align-items:baseline;gap:8px;font-size:12px}.fs-wk-h span{color:#c8c8d8;font-weight:700}.fs-wk-h small{margin-left:auto}
+.fs-wk{display:flex;align-items:center;gap:8px;font-size:11px}.fs-wk-l{width:46px;color:#9a9ab0}.fs-wk .fs-mono{font-size:10.5px;min-width:78px;text-align:right}
 </style>
 <body>
 <div id="splash"><img id="spPhoto" class="sp-photo" alt=""><img id="spLogo" class="sp-logo" src="img/logo_flowscore.webp" alt="FlowScore"><div class="sp-bar"><i></i></div></div>
@@ -1967,8 +1972,36 @@ const MILESTONES=[
   {id:'m15',tasks:15, label:'Modo Deus',  bonus:120},
 ];
 
-// Streak milestones: every 5 consecutive 100% days = 300 × multiplier
-function getStreakMilestone(n){ // n=1..5 = deuses, n≥6 = Olympus repeating
+// ══ REGRAS V2 (22/12/2026) — valem para dias a partir de FS_RULES_V2 ══
+// Deuses 300/400/500/600/700 (Olympus 700 fixo), recordes 50/150/300/500,
+// escudo de streak e patente por volume semanal. Dias anteriores mantêm os valores antigos.
+const FS_RULES_V2='2026-12-21';
+function fsIsV2(k){return !!k&&k>=FS_RULES_V2;}
+function streakBonusFor(n,paidK){
+  if(paidK&&!fsIsV2(paidK))return n*200;          // regra antiga (n×200, sem teto)
+  return n<=5?200+n*100:700;                        // 300,400,500,600,700 · Olympus 700 (teto)
+}
+// Recordes: escala alta a partir das regras V2
+function recordBonusTable(k){return fsIsV2(k)?{rec:500,ano:300,mes:150,sem:50}:{rec:200,ano:50,mes:20,sem:10};}
+// Escudo de streak: 1 a cada 10 dias de sequência, no máximo 2 guardados.
+// Um escudo segura um dia ativo abaixo de 100%: a sequência não cresce nem quebra naquele dia.
+const STREAK_SHIELD_EVERY=10,STREAK_SHIELD_MAX=2;
+// Um passo da sequência. ctx={run,shields,v2}. Retorna 'hit' | 'shield' | 'miss' | 'open' (hoje em andamento).
+function fsStreakStep(ctx,k,pct,isT){
+  if(!ctx.v2&&fsIsV2(k)){ctx.v2=true;ctx.shields=Math.min(STREAK_SHIELD_MAX,Math.floor(ctx.run/STREAK_SHIELD_EVERY));}
+  if(pct>=100){
+    ctx.run++;
+    if(ctx.v2&&ctx.run%STREAK_SHIELD_EVERY===0&&ctx.shields<STREAK_SHIELD_MAX)ctx.shields++;
+    return 'hit';
+  }
+  if(isT)return 'open';
+  if(ctx.v2&&ctx.shields>0){ctx.shields--;return 'shield';}
+  ctx.run=0;ctx.shields=0;return 'miss';
+}
+
+// Streak milestones: a cada 5 dias com 100% nasce um deus (crédito no próximo dia ativo)
+// paidK (opcional) = dia em que o crédito é pago; define a tabela (antiga ou V2)
+function getStreakMilestone(n,paidK){ // n=1..5 = deuses, n≥6 = Olympus repeating
   const names=[
     null,
     {label:'Hermes Streak',  emoji:'⚡', id:'s5'},   // 5 dias completos → crédito no próximo dia ativo
@@ -1979,11 +2012,11 @@ function getStreakMilestone(n){ // n=1..5 = deuses, n≥6 = Olympus repeating
   ];
   if(n<=5){
     const entry=names[n];
-    return{id:entry.id, days:n*5, label:entry.label, bonus:n*200, streakN:n, isOlympus:false};
+    return{id:entry.id, days:n*5, label:entry.label, bonus:streakBonusFor(n,paidK), streakN:n, isOlympus:false};
   }
-  // Tier 6+ = Olympus (dia 30, 35, 40...) — bonus = tier * 200 (linear, sem teto)
+  // Tier 6+ = Olympus (dia 30, 35, 40...) — V2: 700 fixo (antes: tier×200)
   const olympusDay=n*5;
-  return{id:'sol', days:olympusDay, label:'Olympus Streak', bonus:n*200, streakN:n, isOlympus:true};
+  return{id:'sol', days:olympusDay, label:'Olympus Streak', bonus:streakBonusFor(n,paidK), streakN:n, isOlympus:true};
 }
 
 // 12-color spectrum: red→orange→yellow→green→teal→blue→violet
@@ -2372,8 +2405,8 @@ function applyStreakHud(prefix,streak){
 }
 // ═══════════════════════════════════════════════
 // PATENTE SYSTEM (US Army ranks)
-// Promoção: cada múltiplo de 5 no streak (5,10,15,...) sobe 1 patente.
-// Rebaixamento: 30 dias corridos sem promoção → desce 1 patente.
+// Até 20/12/2026: sobe a cada 5 dias de streak e cai após 30 dias sem promoção (regra antiga, só histórico).
+// A partir de 21/12/2026 (V2): volume semanal, segunda a domingo — ver updatePatenteWeekly().
 // Estado vazio (rank=-1): "sem patente". Estado inicial: rank=0 (Private).
 // HUD triangular: verde p/cima = última mudança foi promoção; vermelho = rebaixamento.
 // ═══════════════════════════════════════════════
@@ -2424,56 +2457,83 @@ function daysBetweenISO(a,b){
   return Math.round((db-da)/86400000);
 }
 
-// Apply patente changes based on current streak and time
-// Returns object with {changed, before, after, dir} for UI updates
-function updatePatenteFromStreak(currentStreak, todayISO){
-  const p=loadPatente();
-  const before=p.rank;
-  let dirOfThisChange=null;
-  
-  // 1. Rebaixamento (perda) — checagem temporal primeiro
-  // Se passaram >=30 dias desde lastPromotionAt sem promover, rebaixa.
-  // Aplica decays MULTIPLOS se passou muito tempo (75d=2 decays, etc).
-  while(p.rank>-1 && daysBetweenISO(p.lastPromotionAt,todayISO)>=PATENTE_DECAY_DAYS){
-    p.rank=Math.max(-1,p.rank-1);
-    // Avançar lastPromotionAt em 30 dias (marco do decay) — não usa hoje pq pode haver multiplos
-    const d=new Date(p.lastPromotionAt+'T00:00:00');
-    d.setDate(d.getDate()+PATENTE_DECAY_DAYS);
-    p.lastPromotionAt=d.toISOString().slice(0,10);
-    p.lastSeenStreakMultiple=0; // reset progress threshold
-    dirOfThisChange='down';
-  }
-  
-  // 2. Promoção — múltiplos de 5 no streak
-  // Calcula quantos múltiplos de 5 o streak atual cumpriu desde o último marco
-  const currentMultiple=Math.floor(currentStreak/5);
-  if(currentMultiple>p.lastSeenStreakMultiple){
-    const newPromotions=currentMultiple-p.lastSeenStreakMultiple;
-    p.rank=Math.min(PATENTE_MAX_RANK,p.rank+newPromotions);
-    p.lastPromotionAt=todayISO;
-    p.lastSeenStreakMultiple=currentMultiple;
-    dirOfThisChange='up';
-  }
-  
-  // Reset lastSeenStreakMultiple quando streak quebra
-  if(currentStreak===0){
-    p.lastSeenStreakMultiple=0;
-  }
-  
-  // 3. Atualiza dir só se houve mudança nesse update
-  if(dirOfThisChange){
-    p.lastChangeDir=dirOfThisChange;
-  }
-  
-  savePatente(p);
-  return {
-    changed: dirOfThisChange!==null,
-    before,
-    after: p.rank,
-    dir: p.lastChangeDir,
-    p
-  };
+// ══ PATENTE V2 — volume semanal (segunda a domingo) ══
+// Promoção: semana com 2.500+ pts (com bônus), independente de folgas.
+// Manutenção: pts da semana ≥ 300 × dias ativos. Abaixo disso, cai 1 posto.
+// Dia ativo = não é domingo (a não ser com o domingo ativado) e não é folga.
+// A patente nova aparece na primeira abertura do app a partir de 00h de segunda.
+const PATENTE_V2_START=FS_RULES_V2; // 1ª semana avaliada: 21–27/12/2026 (avaliação na segunda 28/12)
+const PATENTE_PROMO_PTS=2500,PATENTE_KEEP_PER_DAY=300;
+function fsMondayOf(d){const m=new Date(d);m.setHours(0,0,0,0);m.setDate(m.getDate()-((m.getDay()+6)%7));return m;}
+function fsFmtN(n){return Math.round(n).toLocaleString('pt-BR');}
+function loadPatenteV2(){
+  try{const r=localStorage.getItem('fs_patente_v2');if(r)return JSON.parse(r);}catch(_){}
+  // Migração: preserva a patente atual como ponto de partida da regra semanal
+  const old=loadPatente();
+  const v={baseRank:old.rank,baseDir:old.lastChangeDir||null,start:PATENTE_V2_START,announcedWeek:null,createdAt:gdk(todayBrasilia())};
+  localStorage.setItem('fs_patente_v2',JSON.stringify(v));
+  return v;
 }
+function savePatenteV2(v){localStorage.setItem('fs_patente_v2',JSON.stringify(v));}
+// Pontos e dias ativos de uma semana (mon = segunda). Na semana em andamento, dias futuros contam como ativos previstos.
+function patenteWeekStats(mon){
+  const h=loadHistory(),today=todayBrasilia(),tk=gdk(today);
+  const tState=isViewingToday()?state:loadStateFor(today);
+  let pts=0,active=0,future=0;
+  for(let i=0;i<7;i++){
+    const d=new Date(mon);d.setDate(mon.getDate()+i);
+    if(d.getDay()===0&&!sundayProductiveMode)continue;
+    if(d>today){active++;future++;continue;}
+    const k=gdk(d),isT=k===tk;
+    const off=isT?tState.dayOff:(h[k]&&h[k].dayOff);
+    if(off)continue;
+    active++;
+    pts+=isT?totalPtsFor(tState):((h[k]&&h[k].pts)||0);
+  }
+  const end=new Date(mon);end.setDate(mon.getDate()+6);
+  return {monK:gdk(mon),endK:gdk(end),pts:pts,active:active,future:future,keep:active*PATENTE_KEEP_PER_DAY};
+}
+// Refaz a patente semana a semana desde a migração (edições em dias passados entram no cálculo)
+function patenteReplay(){
+  const v=loadPatenteV2(),curMon=fsMondayOf(todayBrasilia());
+  let r=v.baseRank,lastDir=v.baseDir;const weeks=[];
+  const m=new Date((v.start||PATENTE_V2_START)+'T00:00:00');
+  while(m<curMon){
+    const st=patenteWeekStats(m),before=r;
+    if(st.pts>=PATENTE_PROMO_PTS){st.result='up';r=Math.min(PATENTE_MAX_RANK,r+1);}
+    else if(st.pts<st.keep){st.result='down';r=Math.max(-1,r-1);}
+    else st.result='keep';
+    if(r!==before)lastDir=r>before?'up':'down';
+    st.rankBefore=before;st.rank=r;weeks.push(st);
+    m.setDate(m.getDate()+7);
+  }
+  return {rank:r,lastDir:lastDir,weeks:weeks,base:v.baseRank};
+}
+// Atualiza fs_patente com a regra semanal. announce=true mostra a animação da semana fechada (1x por semana).
+function updatePatenteWeekly(announce){
+  const rp=patenteReplay(),p=loadPatente();
+  p.rank=rp.rank;p.lastChangeDir=rp.lastDir;p.rule='weekly';
+  savePatente(p);
+  if(announce){
+    const v=loadPatenteV2(),last=rp.weeks[rp.weeks.length-1];
+    if(last&&v.announcedWeek!==last.monK){
+      let prevRank=rp.base;
+      rp.weeks.forEach(function(w){if(v.announcedWeek&&w.monK<=v.announcedWeek)prevRank=w.rank;});
+      v.announcedWeek=last.monK;savePatenteV2(v);
+      const r=rp.rank,d=r>=0?PATENTES_DATA[r]:null;
+      const sub=fsFmtN(last.pts)+' pts na semana';
+      const badge=d?'<img src="'+d.img+'" alt="" style="width:26px;height:26px;object-fit:contain">':'';
+      try{
+        if(r>prevRank)celebrateMedal('','Promovido · '+d.abbrev,d.name+' · '+sub,badge);
+        else if(r<prevRank)celebrateMedal('',d?'Rebaixado · '+d.abbrev:'Sem patente',(d?d.name+' · ':'')+sub,badge);
+        else showToast('Patente mantida'+(d?': '+d.abbrev:'')+' · '+sub,'');
+      }catch(e){}
+    }
+  }
+  return rp;
+}
+// Compatibilidade: chamadas antigas passam a usar a regra semanal
+function updatePatenteFromStreak(){return updatePatenteWeekly(false);}
 
 // Render the patente card
 function renderPatenteCard(){
@@ -2521,65 +2581,55 @@ function renderPatenteCard(){
 function showPatenteDetail(){
   const p=loadPatente();
   if(p.rank===-1){
-    showToast('Sem patente — atinja streak 5 pra recuperar Private','');
+    showToast('Sem patente — faça 2.500 pts numa semana para recuperar Private','');
     return;
   }
   const data=PATENTES_DATA[p.rank];
-  const today=todayBrasilia();
-  const daysSince=daysBetweenISO(p.lastPromotionAt, gdk(today));
-  const remaining=Math.max(0,PATENTE_DECAY_DAYS-daysSince);
-  const nextRank=p.rank<PATENTE_MAX_RANK?PATENTES_DATA[p.rank+1].name:'(rank máximo)';
+  const st=patenteWeekStats(fsMondayOf(todayBrasilia()));
   const changeMsg=p.lastChangeDir==='up'?'↑ Promovido':p.lastChangeDir==='down'?'↓ Rebaixado':'';
-  showToast(`${data.name} ${changeMsg} · ${remaining}d até possível rebaixamento · Próxima: ${nextRank}`,'');
+  showToast(`${data.name} ${changeMsg} · semana: ${fsFmtN(st.pts)}/${fsFmtN(PATENTE_PROMO_PTS)} pts · mínimo para manter ${fsFmtN(st.keep)}`,'');
 }
 
 
 // Calculate current streak (consecutive 100%+ days, excl. Sunday & dayOff)
 
-function calcBestStreak(){
-  // Mesma lógica do dashboard: dias consecutivos com pct>=100 (all-time)
-  const h=loadHistory();
-  const today=todayBrasilia();
-  const todayState=loadStateFor(today);
+// Sequência completa (com escudos), do primeiro dia do histórico até hoje.
+// days[k] = {t:'hit'|'shield'|'miss'|'open'|'off', run}
+function fsStreakSeries(){
+  const h=loadHistory(),today=todayBrasilia(),tk=gdk(today);
+  const tState=isViewingToday()?state:loadStateFor(today);
   const keys=Object.keys(h).sort();
-  if(!keys.length)return 0;
-  const first=new Date(keys[0]+'T00:00:00');
-  let best=0,run=0;
-  const cur=new Date(first);
-  while(cur<=today){
-    if(cur.getDay()!==0||sundayProductiveMode){
-      const isT=cur.getTime()===today.getTime();
-      const k=gdk(cur);
-      const off=isT?todayState.dayOff:(h[k]&&h[k].dayOff);
-      if(off){/* folga: neutra */}
-      else{
-        const p=isT?pctFor(todayState):((h[k]&&h[k].pct)||0);
-        if(p>=100){run++;if(run>best)best=run;}else run=0;
-      }
-    }
-    cur.setDate(cur.getDate()+1);
+  let d=keys.length?new Date(keys[0]+'T00:00:00'):new Date(today);
+  if(d>today)d=new Date(today);
+  const ctx={run:0,shields:0,v2:false},days={};let best=0;
+  for(;d<=today;d.setDate(d.getDate()+1)){
+    if(d.getDay()===0&&!sundayProductiveMode)continue;
+    const k=gdk(d),isT=k===tk;
+    const off=isT?tState.dayOff:(h[k]&&h[k].dayOff);
+    if(off){days[k]={t:'off',run:ctx.run};continue;}
+    const pct=isT?pctFor(tState):((h[k]&&h[k].pct)||0);
+    const t=fsStreakStep(ctx,k,pct,isT);
+    if(ctx.run>best)best=ctx.run;
+    days[k]={t:t,run:ctx.run};
   }
+  if(!ctx.v2&&fsIsV2(tk))ctx.shields=Math.min(STREAK_SHIELD_MAX,Math.floor(ctx.run/STREAK_SHIELD_EVERY));
+  return {run:ctx.run,shields:ctx.shields,best:best,days:days};
+}
+// Melhor sequência dentro de um intervalo, usando a série global (escudos contam como neutros)
+function fsBestStreakInRange(fromK,toK,okFn){
+  const ser=fsStreakSeries();let best=0,run=0;
+  Object.keys(ser.days).sort().forEach(function(k){
+    if(k<fromK||k>toK)return;
+    if(okFn&&!okFn(k))return;
+    const t=ser.days[k].t;
+    if(t==='hit'){run++;if(run>best)best=run;}
+    else if(t==='miss')run=0;
+  });
   return best;
 }
-
-function calcCurrentStreak(){
-  const h=loadHistory();
-  const today=todayBrasilia();
-  const tState=isViewingToday()?state:loadStateFor(today);
-  let streak=0;
-  for(let i=0;i<=3650;i++){
-    const d=new Date(today);d.setDate(d.getDate()-i);
-    if(d.getDay()===0&&!sundayProductiveMode)continue; // skip sunday unless productive mode
-    const k=gdk(d),isT=i===0;
-    const off=isT?tState.dayOff:h[k]?.dayOff;
-    if(off)continue; // folga é neutra: mantém a sequência viva (hoje ou no passado)
-    const dayPct=isT?pctFor(tState):(h[k]?.pct||0);
-    if(dayPct>=100)streak++;
-    else if(!isT)break;
-    // if today not yet 100%, streak still counts previous days
-  }
-  return streak;
-}
+function calcBestStreak(){return fsStreakSeries().best;}
+function calcCurrentStreak(){return fsStreakSeries().run;}
+function calcStreakShields(){return fsStreakSeries().shields;}
 
 // Which streak milestone tiers have been earned for a given streak count
 function earnedStreakTiers(streakDays){
@@ -2610,7 +2660,8 @@ function recomputeBonus(s, dObj){
 
   // ── Streak: créditos pagos NESTE dia (o motor de streak define s.streakBonusEarned) ──
   const taskPts=s.bonusEarned.reduce((a,id)=>{const m=MILESTONES.find(m=>m.id===id);return a+(m?m.bonus:0)},0);
-  const streakPts=(s.streakBonusEarned||[]).reduce((a,tier)=>a+getStreakMilestone(tier).bonus,0);
+  const _pk=gdk(dObj);
+  const streakPts=(s.streakBonusEarned||[]).reduce((a,tier)=>a+getStreakMilestone(tier,_pk).bonus,0);
   // recordPts é mantido por evalAndAwardMedals = soma das medalhas de recorde EXIBIDAS
   const sprintPts=(Array.isArray(s.sprints)?s.sprints.length:0)*5;
   s.bonusPts=taskPts+streakPts+(s.recordPts||0)+sprintPts;
@@ -2658,7 +2709,8 @@ function toggleTask(id){
 // Refaz a sequência inteira, do primeiro dia do histórico até hoje:
 // - dia ativo com 100% da meta soma 1; dia ativo abaixo de 100% zera (hoje em andamento não zera)
 // - folga e domingo (fora do modo produtivo) são neutros: não contam e não quebram
-// - a cada 5 dias completos (5, 10, 15...) nasce um crédito de n×200 pts, pago no PRÓXIMO dia ativo
+// - a cada 5 dias completos (5, 10, 15...) nasce um crédito (V2: 300/400/500/600/700, Olympus 700), pago no PRÓXIMO dia ativo
+// - escudo (V2): 1 a cada 10 dias, máx. 2; segura um dia abaixo de 100%
 // - medalhas de streak de cada dia = níveis vivos no início do dia
 // Chamado após qualquer mudança (inclusive em dias passados), então tudo é recalculado.
 function streakEngineRun(){
@@ -2669,14 +2721,15 @@ function streakEngineRun(){
   const ms=loadMedalsStore();
   const ids={1:'s5',2:'s10',3:'s15',4:'s20',5:'s25'},SIDS=['s5','s10','s15','s20','s25','sol'];
   const silent=window._silentMigration;window._silentMigration=true;
-  let run=0,pending=[],todayNew=[],msChanged=false;
+  let run=0,pending=[],todayNew=[],msChanged=false,annTier=0;
+  const ctx={run:0,shields:0,v2:false};
   try{
     for(let d=new Date(start);d<=today;d.setDate(d.getDate()+1)){
       const k=gdk(d),isT=k===todayK;
       if(d.getDay()===0&&!sundayProductiveMode)continue;
       const raw=localStorage.getItem(dayKeyFor(d));
       let st=loadStateFor(d);
-      const runAtStart=run;
+      run=ctx.run;const runAtStart=run;
       // medalhas de streak vivas no início do dia (inclusive em folga)
       {const tier=Math.floor(runAtStart/5),cur=ms[k]||[],arr=cur.filter(id=>!SIDS.includes(id));
        for(let t=1;t<=Math.min(tier,5);t++)arr.push(ids[t]);if(tier>=6)arr.push('sol');
@@ -2691,16 +2744,25 @@ function streakEngineRun(){
       if(JSON.stringify([st.streakBonusEarned,st.bonusPts||0])!==before&&(raw||paid.length)){
         saveStateFor(new Date(d),st);persistHistory(new Date(d),st);
       }
-      // avança a sequência
-      if(pctFor(st)>=100){run++;if(run%5===0)pending.push(run/5);}
-      else if(!isT)run=0;
+      // avança a sequência (escudo segura um dia abaixo de 100% a partir das regras V2)
+      const step=fsStreakStep(ctx,k,pctFor(st),isT);
+      if(step==='hit'&&ctx.run%5===0){pending.push(ctx.run/5);if(isT)annTier=ctx.run/5;}
     }
   }finally{window._silentMigration=silent;}
   if(msChanged)saveMedalsStore(ms);
   state=loadStateFor(getViewDate());
   if(todayNew.length&&isViewingToday()&&!silent){
-    todayNew.forEach(t=>{const sm=getStreakMilestone(t);showToast(`${sm.label} — crédito de +${sm.bonus} pts hoje!`,'bonus',fsAchIcon(sm.isOlympus?'sol':sm.id,22));});
+    todayNew.forEach(t=>{const sm=getStreakMilestone(t,todayK);showToast(`${sm.label} — crédito de +${sm.bonus} pts hoje!`,'bonus',fsAchIcon(sm.isOlympus?'sol':sm.id,22));});
     fireParticles();
+  }
+  // Deus conquistado HOJE: animação na hora; os pontos entram no próximo dia ativo
+  if(annTier){
+    const annKey=todayK+':'+annTier;
+    if(localStorage.getItem('fs_god_ann')!==annKey){
+      localStorage.setItem('fs_god_ann',annKey);
+      const sm=getStreakMilestone(annTier,todayK),iid=sm.isOlympus?'sol':sm.id;
+      try{celebrateMedal('',sm.label,'+'+sm.bonus+' pts no próximo dia ativo',fsAchIcon(iid,26));}catch(e){}
+    }
   }
 }
 function syncStreakAndHistory(){streakEngineRun();}
@@ -2823,7 +2885,7 @@ function renderScore(){
   if(typeof updateScoreHUD==='function') updateScoreHUD();
   // Streak: show bonus points earned from streak milestones
   // Show only streak pts earned today (bonusPts already handles this)
-  const streakBonusPts=(state.streakBonusEarned||[]).reduce((a,t)=>a+getStreakMilestone(t).bonus,0);
+  const streakBonusPts=(state.streakBonusEarned||[]).reduce((a,t)=>a+getStreakMilestone(t,gdk(vd)).bonus,0);
   const heroStreak=document.getElementById('heroStreakDays');
   if(heroStreak){
     heroStreak.textContent='+'+streakBonusPts;
@@ -2916,45 +2978,44 @@ function fsArsenalHTML(streak){
     +'<div class="fs-pips">'+pips+'<small>munição '+ammo+'/5</small></div>'
     +(parts.length?'<small>'+parts.join(' · ')+'</small>':'<small>arsenal completo</small>')+'</div></div>'+strip+'</div>';
 }
-function fsLadderHTML(streak){
-  var p=loadPatente(),r=p.rank,inSeg=streak%5;
+function fsLadderHTML(){
+  var p=loadPatente(),r=p.rank,today=todayBrasilia(),mon=fsMondayOf(today);
+  var st=patenteWeekStats(mon);
   var from=r<0?0:Math.max(0,Math.min(r-1,PATENTE_MAX_RANK-4));
-  var base=Math.max(Math.floor(streak/5),p.lastSeenStreakMultiple||0);
   var items='',ci=r-from;
   for(var i=from;i<=from+4;i++){
     var d=PATENTES_DATA[i],cls=i<r?'past':(i===r?'cur':'fut');
-    var when=i<r?'antes':(i===r?'agora':'dia '+((base+(i-r))*5));
+    var when=i<r?'antes':(i===r?'agora':(i-r)+(i-r===1?' semana':' semanas'));
     items+='<div class="fs-lad-it '+cls+'"><div class="fs-lad-c"><div class="fs-lad-b"><img src="'+d.img+'" alt="'+d.name+'"></div></div><b>'+d.abbrev+'</b><small>'+when+'</small></div>';
   }
-  var fill=r<0?0:Math.min(1,(ci+(r<PATENTE_MAX_RANK?inSeg/5:0))/4);
-  var fuse;
-  if(r<0){
-    fuse='<small class="fs-fuse-txt">Sem patente · streak 5 recupera Private.</small>';
-  } else {
-    var since=daysBetweenISO(p.lastPromotionAt,gdk(todayBrasilia()));
-    var rem=Math.max(0,PATENTE_DECAY_DAYS-since);
-    var dl=new Date(p.lastPromotionAt+'T00:00:00');dl.setDate(dl.getDate()+PATENTE_DECAY_DAYS);
-    var dd=String(dl.getDate()).padStart(2,'0')+'/'+String(dl.getMonth()+1).padStart(2,'0');
-    var down=r>0?PATENTES_DATA[r-1].abbrev:'sem patente';
-    var col=rem<=7?'var(--red)':'#fbbf24';
-    fuse='<div class="fs-fuse"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 2 16 4.5V10c0 4-2.7 6.6-6 8-3.3-1.4-6-4-6-8V4.5z" fill="none" stroke="'+col+'" stroke-width="1.6"/></svg><div class="fs-fuse-bar"><div style="width:'+(rem/PATENTE_DECAY_DAYS*100).toFixed(0)+'%;background:'+col+'"></div></div><span class="fs-mono" style="color:'+col+'">'+rem+'d</span></div>'
-      +'<small class="fs-fuse-txt">Sem promoção até '+dd+', cai para '+down+'.</small>';
+  var promoFrac=Math.min(1,st.pts/PATENTE_PROMO_PTS);
+  var fill=r<0?0:Math.min(1,(ci+(r<PATENTE_MAX_RANK?promoFrac:0))/4);
+  var ev=new Date(mon);ev.setDate(ev.getDate()+7);
+  var evS=String(ev.getDate()).padStart(2,'0')+'/'+String(ev.getMonth()+1).padStart(2,'0');
+  var up=r<PATENTE_MAX_RANK?PATENTES_DATA[r+1].abbrev:null;
+  var down=r>0?PATENTES_DATA[r-1].abbrev:'sem patente';
+  var leftP=Math.max(0,PATENTE_PROMO_PTS-st.pts),leftK=Math.max(0,st.keep-st.pts);
+  var keepFrac=st.keep>0?Math.min(1,st.pts/st.keep):1;
+  var kc=leftK===0?'#4ade80':'#fbbf24',pc='#7cc4ff';
+  function bar(lbl,frac,col,txt){
+    return '<div class="fs-wk"><span class="fs-wk-l">'+lbl+'</span><div class="fs-fuse-bar"><div style="width:'+(frac*100).toFixed(0)+'%;background:'+col+'"></div></div><span class="fs-mono" style="color:'+col+'">'+txt+'</span></div>';
   }
+  var wk='<div class="fs-wk-h"><span>Semana</span><b class="fs-mono">'+fsFmtN(st.pts)+' pts</b><small>'+st.active+(st.active===1?' dia ativo':' dias ativos')+'</small></div>';
+  wk+=bar('Subir',promoFrac,pc,leftP?'faltam '+fsFmtN(leftP):'garantida');
+  if(r>=0)wk+=bar('Manter',keepFrac,kc,st.keep===0?'sem dias ativos':(leftK?'faltam '+fsFmtN(leftK):'garantida'));
+  var txt;
+  if(r<0)txt='Sem patente · '+fsFmtN(PATENTE_PROMO_PTS)+' pts numa semana recuperam Private na seg '+evS+'.';
+  else txt='Avaliação seg '+evS+': '+fsFmtN(PATENTE_PROMO_PTS)+' pts'+(up?' sobe para '+up:' mantém o topo')+'; abaixo de '+fsFmtN(st.keep)+' cai para '+down+'.'+(st.future?' Mínimo conta os dias que faltam como ativos.':'');
   return '<div class="fs-blk"><div class="fs-blk-h"><span>Escada de patentes</span><small>'+(r<0?'sem patente':(r+1)+' de 20')+' · topo: GOA</small></div>'
-    +'<div class="fs-lad" style="--fill:'+fill.toFixed(3)+'"><div class="fs-lad-line"></div><div class="fs-lad-fill"></div>'+items+'</div>'+fuse+'</div>';
+    +'<div class="fs-lad" style="--fill:'+fill.toFixed(3)+'"><div class="fs-lad-line"></div><div class="fs-lad-fill"></div>'+items+'</div>'
+    +'<div class="fs-wkbox">'+wk+'</div><small class="fs-fuse-txt">'+txt+'</small></div>';
 }
 function fsCalendarHTML(streak,nsm){
   var today=todayBrasilia(),h=loadHistory(),tState=isViewingToday()?state:loadStateFor(today);
-  var counted=[];
-  for(var i=0;i<=3650;i++){
-    var d=new Date(today);d.setDate(d.getDate()-i);
-    if(d.getDay()===0&&!sundayProductiveMode)continue;
-    var k=gdk(d),isT=i===0,off=isT?tState.dayOff:(h[k]&&h[k].dayOff);
-    if(off)continue;
-    var pc=isT?pctFor(tState):((h[k]&&h[k].pct)||0);
-    if(pc>=100)counted.push(k);else if(!isT)break;
-  }
-  var ord={};counted.forEach(function(k,i){ord[k]=counted.length-i;});
+  var ser=fsStreakSeries(),sk=Object.keys(ser.days).sort(),lastMiss='';
+  sk.forEach(function(k){if(ser.days[k].t==='miss')lastMiss=k;});
+  var ord={},shd={};
+  sk.forEach(function(k){if(k<=lastMiss)return;var x=ser.days[k];if(x.t==='hit')ord[k]=x.run;else if(x.t==='shield')shd[k]=1;});
   // projeção do próximo marco
   var ghostKey=null,need=nsm.days-streak,cur=new Date(today),tk=gdk(today);
   if(ord[tk])cur.setDate(cur.getDate()+1);
@@ -2973,6 +3034,7 @@ function fsCalendarHTML(streak,nsm){
     else if(sun)cls='sun';
     else if(isT2?tState.dayOff:(h[k2]&&h[k2].dayOff))cls='off';
     else if(ord[k2])cls='cur';
+    else if(shd[k2])cls='shield';
     else if(isT2)cls='today';
     else if(((h[k2]&&h[k2].pct)||0)>=100)cls='old';
     else if(k2<firstKey)cls='pre';
@@ -2980,22 +3042,31 @@ function fsCalendarHTML(streak,nsm){
     var mk='';
     if(ord[k2]&&ord[k2]%5===0)mk=fsAchIcon(fsStreakTierIcon(ord[k2]/5),16);
     else if(k2===ghostKey)mk=fsAchIcon(nsm.isOlympus?'sol':nsm.id,16,'off');
+    else if(shd[k2])mk=fsShieldSvg(14,'#7cc4ff');
     cells+='<div class="fs-cal-d '+cls+(isT2?' is-today':'')+'">'+d2.getDate()+(mk?'<i>'+mk+'</i>':'')+'</div>';
   }
-  return '<div class="fs-blk"><div class="fs-blk-h"><span>Sequência</span><small>domingo e folga não quebram</small></div><div class="fs-cal">'+cells+'</div></div>';
+  return '<div class="fs-blk"><div class="fs-blk-h"><span>Sequência</span><small>domingo, folga e escudo não quebram</small></div><div class="fs-cal">'+cells+'</div></div>';
+}
+function fsShieldSvg(size,col,off){
+  return '<svg viewBox="0 0 20 20" width="'+size+'" height="'+size+'" aria-hidden="true" style="display:block;flex-shrink:0'+(off?';opacity:.35':'')+'"><path d="M10 2 16 4.5V10c0 4-2.7 6.6-6 8-3.3-1.4-6-4-6-8V4.5z" fill="'+(off?'none':col+'33')+'" stroke="'+(off?'#5a5a70':col)+'" stroke-width="1.6"/></svg>';
+}
+function fsShieldsHTML(n,streak){
+  var h='<span class="fs-shields" title="Escudos: '+n+' de '+STREAK_SHIELD_MAX+'. Cada um segura 1 dia abaixo da meta. Ganha 1 a cada '+STREAK_SHIELD_EVERY+' dias de sequência.">';
+  for(var i=0;i<STREAK_SHIELD_MAX;i++)h+=fsShieldSvg(15,'#7cc4ff',i>=n);
+  return h+'</span>';
 }
 function fsStreakPanelHTML(){
-  var streak=calcCurrentStreak();
+  var ser=fsStreakSeries(),streak=ser.run,shields=ser.shields;
   var nsm=getStreakMilestone(earnedStreakTiers(streak)+1);
   var iid=nsm.isOlympus?'sol':nsm.id,c=FS_ACH[iid][1];
   var inSeg=streak%5,left=nsm.days-streak;
   var open=localStorage.getItem('fs_streak_drawer')==='1';
   var html='<button type="button" class="fs-sbar'+(open?' open':'')+'" style="--c:'+c+'" onclick="event.stopPropagation();fsToggleStreakDrawer()" aria-expanded="'+(open?'true':'false')+'">'
     +fsAchRing(iid,34,inSeg/5*100,c)
-    +'<span class="fs-sbar-mid"><span class="fs-row"><b>'+nsm.label+'</b><span class="fs-mono" style="color:'+c+'">faltam '+left+(left===1?' dia':' dias')+' · +'+nsm.bonus+'</span></span>'+fsSegs(5,inSeg,c)+'</span>'
+    +'<span class="fs-sbar-mid"><span class="fs-row"><b>'+nsm.label+fsShieldsHTML(shields,streak)+'</b><span class="fs-mono" style="color:'+c+'">faltam '+left+(left===1?' dia':' dias')+' · +'+nsm.bonus+'</span></span>'+fsSegs(5,inSeg,c)+'</span>'
     +'<svg class="fs-chev" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="#c8c8d8" stroke-width="2" stroke-linecap="round"/></svg></button>';
   if(open){
-    html+='<div class="fs-drawer" style="--c:'+c+'">'+fsArsenalHTML(streak)+'<div class="fs-sep"></div>'+fsLadderHTML(streak)+'<div class="fs-sep"></div>'+fsCalendarHTML(streak,nsm)+'</div>';
+    html+='<div class="fs-drawer" style="--c:'+c+'">'+fsArsenalHTML(streak)+'<div class="fs-sep"></div>'+fsLadderHTML()+'<div class="fs-sep"></div>'+fsCalendarHTML(streak,nsm)+'</div>';
   }
   return html;
 }
@@ -3406,46 +3477,22 @@ function renderStreakCards(){
   const h=loadHistory();
   const today=todayBrasilia();
   const todayState=loadStateFor(today);
-  // Streak atual — always global, ignores period filter
-  let streak=0;
-  for(let i=0;i<=3650;i++){
-    const d=new Date(today);d.setDate(d.getDate()-i);
-    if(d.getDay()===0&&!sundayProductiveMode)continue;
-    const isT=i===0;
-    const off=isT?todayState.dayOff:h[gdk(d)]?.dayOff;
-    if(off)continue; // folga neutra
-    const dayPct=isT?pctFor(todayState):(h[gdk(d)]?.pct||0);
-    if(dayPct>=100)streak++;
-    else if(!isT)break;
-  }
+  // Streak atual — always global, ignores period filter (mesma série do motor, com escudos)
+  const streak=calcCurrentStreak();
   const streakEl=document.getElementById('streakDays');
   streakEl.textContent=streak;
   streakEl.classList.toggle('streak-alive',streak>=7);
   applyStreakHud('streak',streak);
   
-  // Update patente system based on current streak + today's date
+  // Patente por volume semanal (avaliada na segunda-feira)
   try{
-    const todayISO=gdk(today);
-    updatePatenteFromStreak(streak,todayISO);
+    updatePatenteWeekly();
     renderPatenteCard();
   }catch(e){console.error('patente update err',e);}
 
   // Melhor streak within period
   const{start,end}=getPeriodBounds();
-  let best=0,run=0;
-  const cur=new Date(start);
-  while(cur<=end){
-    if((cur.getDay()!==0||sundayProductiveMode)&&isAfterProjectStart(cur)){
-      const isT=cur.getTime()===today.getTime();
-      const off=isT?todayState.dayOff:h[gdk(cur)]?.dayOff;
-      if(off){/* folga neutra */}
-      else{
-        const p=isT?pctFor(todayState):(h[gdk(cur)]?.pct||0);
-        if(p>=100){run++;if(run>best)best=run;}else run=0;
-      }
-    }
-    cur.setDate(cur.getDate()+1);
-  }
+  const best=fsBestStreakInRange(gdk(start),gdk(end),function(k){return isAfterProjectStart(new Date(k+'T00:00:00'));});
   document.getElementById('bestStreak').textContent=best;
   applyStreakHud('best',best);
 
@@ -4124,28 +4171,18 @@ function spYears(){
 
 // Melhor streak dentro de um intervalo (mesma regra do calcBestStreak)
 function spBestStreakRange(from,to){
-  var h=loadHistory(),today=todayBrasilia(),todayState=loadStateFor(today);
-  var end=to<today?to:today,cur=new Date(from),best=0,run=0;
-  while(cur<=end){
-    if(cur.getDay()!==0||sundayProductiveMode){
-      var isT=cur.getTime()===today.getTime(),k=gdk(cur);
-      var off=isT?todayState.dayOff:(h[k]&&h[k].dayOff);
-      if(off){/* folga: neutra */}
-      else{var p=isT?pctFor(todayState):((h[k]&&h[k].pct)||0);if(p>=100){run++;if(run>best)best=run;}else run=0;}
-    }
-    cur.setDate(cur.getDate()+1);
-  }
-  return best;
+  return fsBestStreakInRange(gdk(from),gdk(to));
 }
 
-// Reconstrói a patente dia a dia (mesmas regras de updatePatenteFromStreak)
-// e devolve a maior patente alcançada por ano e na história.
+// Reconstrói a patente: regra antiga dia a dia até 20/12/2026, depois a regra semanal (V2).
+// Devolve a maior patente alcançada por ano e na história.
 function spPatenteMax(){
   var h=loadHistory(),today=todayBrasilia(),todayState=loadStateFor(today);
   var p={rank:0,last:PATENTE_INIT_DATE,seen:0};
   var res={total:-1},run=0;
   var cur=new Date(PATENTE_INIT_DATE+'T00:00:00');cur.setHours(0,0,0,0);
-  while(cur<=today){
+  var v2s=new Date(PATENTE_V2_START+'T00:00:00');
+  while(cur<=today&&cur<v2s){
     var iso=gdk(cur),isT=cur.getTime()===today.getTime();
     if(cur.getDay()!==0||sundayProductiveMode){
       var off=isT?todayState.dayOff:(h[iso]&&h[iso].dayOff);
@@ -4164,6 +4201,13 @@ function spPatenteMax(){
     if(p.rank>res.total)res.total=p.rank;
     cur.setDate(cur.getDate()+1);
   }
+  // regra semanal: patente ao fim de cada semana avaliada
+  try{
+    var rp=patenteReplay();
+    var bs=Math.max(-1,rp.base),by=PATENTE_V2_START.slice(0,4);
+    if(res[by]===undefined||bs>res[by])res[by]=bs;if(bs>res.total)res.total=bs;
+    rp.weeks.forEach(function(w){var y2=w.endK.slice(0,4);if(res[y2]===undefined||w.rank>res[y2])res[y2]=w.rank;if(w.rank>res.total)res.total=w.rank;});
+  }catch(_){}
   // nunca abaixo da patente registrada hoje
   var now=loadPatente().rank,ty=String(today.getFullYear());
   if(now>res.total)res.total=now;
@@ -4362,11 +4406,10 @@ function buildSoldierPanel(){
     {ab:'GEN',sym:'★★★★', col:'#e8c040',bg:'#1a1200'},
     {ab:'GOA',sym:'★★★★★',col:'#f0c840',bg:'#201400'},
   ];
-  // Sincroniza a patente com o streak atual antes de exibir (mesma lógica do dashboard)
-  try{
-    const _today=todayBrasilia();
-    updatePatenteFromStreak(calcCurrentStreak(),gdk(_today));
-  }catch(_){}
+  // Sincroniza a patente (regra semanal) antes de exibir
+  try{updatePatenteWeekly();}catch(_){}
+  const _wk=patenteWeekStats(fsMondayOf(todayBrasilia()));
+  const _wkFrac=Math.min(1,_wk.pts/PATENTE_PROMO_PTS);
   const pat=loadPatente();
   const patMax=spPatenteMax();
   const vRank=view==='total'?patMax.total:(patMax[String(view)]!==undefined?patMax[String(view)]:-1);
@@ -4494,9 +4537,9 @@ function buildSoldierPanel(){
       +'<div style="'+mn+';font-size:8px;letter-spacing:2px;color:'+pr.col+';font-weight:700;line-height:1">'+patData.abbrev+'</div>'
       +'<div style="'+mn+';font-size:6.5px;color:#4a5470;line-height:1">'+patData.name+'</div>'
       +'<div style="width:52px;height:3px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin-top:3px">'
-        +'<div style="height:100%;width:'+(bestStreak%5===0&&bestStreak>0?100:Math.round(bestStreak%5/5*100))+'%;background:#f0b429;border-radius:99px;box-shadow:0 0 4px rgba(240,180,41,.6)"></div>'
+        +'<div style="height:100%;width:'+Math.round(_wkFrac*100)+'%;background:#f0b429;border-radius:99px;box-shadow:0 0 4px rgba(240,180,41,.6)"></div>'
       +'</div>'
-      +'<div style="'+mn+';font-size:6px;color:rgba(240,180,41,.55);margin-top:1px">'+(bestStreak%5===0&&bestStreak>0?5:bestStreak%5)+'/5 dias</div>'
+      +'<div style="'+mn+';font-size:6px;color:rgba(240,180,41,.55);margin-top:1px">'+fsFmtN(_wk.pts)+'/'+fsFmtN(PATENTE_PROMO_PTS)+' semana</div>'
     +'</div>';
 
   // ── RENDER ────────────────────────────────────────────
@@ -8265,12 +8308,14 @@ function selecionarBusca(key){
 // ═══════════════════════════════════════════════
 // Correção única: recalcula o bônus de recorde de todos os dias com a regra revisada
 // (recorde vale se o dia superou os dias ANTERIORES; perde se o próprio dia caiu).
-function recordBonusReconcileAll(){
-  if(localStorage.getItem('fs_recfix_v2'))return 0;
-  const H=loadHistory(),keys=Object.keys(H).sort(),RB={rec:200,ano:50,mes:20,sem:10};
+function recordBonusReconcileAll(flag,fromK){
+  flag=flag||'fs_recfix_v2';
+  if(localStorage.getItem(flag))return 0;
+  const H=loadHistory(),keys=Object.keys(H).sort();
   const sc=k=>{const v=H[k];return v?(v.recordScore!=null?v.recordScore:v.pts)||0:0;};
   let changed=0;
   keys.forEach(function(k){
+    if(fromK&&k<fromK)return;
     const d=new Date(k+'T00:00:00'),st=loadStateFor(d);
     if(st.dayOff)return;
     const dp=sc(k),yr=k.slice(0,4),mo=k.slice(0,7),dt=new Date(k+'T12:00:00'),dw=dt.getDay();
@@ -8281,7 +8326,7 @@ function recordBonusReconcileAll(){
     const pyK=String(+yr-1),pm=new Date(+yr,+mo.slice(5)-2,1),pmK=gdk(pm).slice(0,7);
     const pws=new Date(ws);pws.setDate(ws.getDate()-7);const pweK=gdk(new Date(pws.getFullYear(),pws.getMonth(),pws.getDate()+6)),pwsK=gdk(pws);
     const pav={rec:0,ano:av(keys.filter(x=>x.startsWith(pyK))),mes:av(keys.filter(x=>x.startsWith(pmK))),sem:av(keys.filter(x=>x>=pwsK&&x<=pweK))};
-    let pts=0;
+    let pts=0;const RB=recordBonusTable(k);
     Object.keys(RB).forEach(function(m){
       const ok=dp>0&&dp>Math.max(0,...per[m].map(sc))&&dp>pav[m];
       const fk='fs_recbonus_'+k+'_'+m;
@@ -8293,7 +8338,7 @@ function recordBonusReconcileAll(){
       saveStateFor(d,s2);persistHistory(d,s2);changed++;
     }
   });
-  localStorage.setItem('fs_recfix_v2','1');
+  localStorage.setItem(flag,'1');
   return changed;
 }
 // Cópia de segurança local (IndexedDB, fora da sincronização) antes do primeiro recálculo do motor
@@ -8323,8 +8368,10 @@ setTimeout(async function(){
   try{
     window._silentMigration=true;
     const n=recordBonusReconcileAll();
+    recordBonusReconcileAll('fs_recfix_v3',FS_RULES_V2); // recordes V2 nos dias a partir de 21/12
     streakEngineRun();
     window._silentMigration=false;
+    try{updatePatenteWeekly(true);}catch(e){console.warn('patente v2',e);}
     state=loadStateFor(getViewDate());render();
   }catch(e){window._silentMigration=false;console.warn('recfix',e);}
 },0);
@@ -8680,7 +8727,7 @@ function evalAndAwardMedals(){
   // Store fresco e ÚNICO para a seção de recordes (task/meta/streak já salvos acima)
   const rms=loadMedalsStore();
   if(!rms[dateKey])rms[dateKey]=[];
-  const RBx={rec:200,ano:50,mes:20,sem:10};
+  const RBx=recordBonusTable(dateKey);
 
   // Recorde genuíno = STRITAMENTE maior que todos os OUTROS dias do período (usa recordScore, '>')
   function maxOther(keys){
@@ -9015,7 +9062,6 @@ function migrateRecordPtsAllDays(){
   if(localStorage.getItem('fs_recordpts_migrated_v7'))return;
   try{
     window._silentMigration=true;
-    const RB={rec:200,ano:50,mes:20,sem:10};
     const hist=loadHistory();
     const keys=Object.keys(hist).filter(function(k){return !(hist[k]&&hist[k].dayOff);});
     const score=function(k){var h=hist[k];return h?(h.recordScore!=null?h.recordScore:(h.pts||0)):0;};
@@ -9050,7 +9096,7 @@ function migrateRecordPtsAllDays(){
       var p=dk.split('-'); if(p.length!==3)return;
       var dObj=new Date(+p[0],+p[1]-1,+p[2]); dObj.setHours(12,0,0,0);
       var st=loadStateFor(dObj);
-      st.recordPts=(ms[dk]||[]).reduce(function(a,id){return a+(RB[id]||0);},0);
+      const RB=recordBonusTable(dk);st.recordPts=(ms[dk]||[]).reduce(function(a,id){return a+(RB[id]||0);},0);
       st=recomputeBonus(st,dObj);
       saveStateFor(dObj,st);
       persistHistory(dObj,st);
