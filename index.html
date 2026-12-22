@@ -748,6 +748,76 @@ if (_auth) _auth.onAuthStateChanged(async user => {
 #splash .sp-bar i{position:absolute;inset:0;background:#a78bfa;transform:scaleX(0);transform-origin:left;transition:transform 2.1s linear}
 #splash.go .sp-bar i{transform:scaleX(1)}
 </style>
+<style>
+/* PAINEL DE STREAK / PATENTE / ARSENAL (22/12/2026) */
+.milestones{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.fs-ring{position:relative;display:inline-block;flex-shrink:0}
+.fs-ring>svg{position:absolute;inset:0}
+.fs-mono{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700}
+.fs-row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.fs-segs{display:flex;gap:3px}.fs-segs span{flex:1;height:5px;border-radius:2px}
+.fs-segs-day span{height:8px}
+.fs-daily{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.fs-dc-top{display:flex;align-items:center;gap:10px}
+.fs-dc-txt{flex:1;min-width:0}
+.fs-dc-title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
+.fs-dc-sub{font-size:11.5px;color:var(--text-dim)}
+.fs-dc-earned{display:flex;gap:2px}
+.fs-tag{font-size:9.5px;font-weight:700;letter-spacing:.8px;padding:2px 7px;border-radius:99px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);color:var(--c)}
+.fs-chips{display:flex;gap:5px;flex-wrap:wrap}
+.fs-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 4px;border-radius:99px;background:var(--surface2);border:1px solid var(--border);font-size:11px}
+.fs-chip.dim{color:var(--text-dim)}
+.fs-sbar{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;min-height:52px;border-radius:12px;background:var(--surface2);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);color:var(--text);font-family:'Space Grotesk',sans-serif;cursor:pointer;text-align:left}
+.fs-sbar-mid{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+.fs-sbar-mid b{font-size:13px}
+.fs-chev{transition:transform .2s;flex-shrink:0}.fs-sbar.open .fs-chev{transform:rotate(180deg)}
+.fs-drawer{background:var(--surface);border:1px solid color-mix(in srgb,var(--c) 25%,transparent);border-radius:16px;padding:12px 14px;margin-top:-4px;display:flex;flex-direction:column;gap:14px}
+.fs-sep{height:1px;background:var(--border)}
+.fs-blk{display:flex;flex-direction:column;gap:8px}
+.fs-blk-h{display:flex;justify-content:space-between;align-items:baseline}
+.fs-blk-h span{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+.fs-blk small,.fs-blk-h small{font-size:10.5px;color:var(--text-dim)}
+.fs-ars-cur{display:flex;align-items:center;gap:10px}
+.fs-ars-cur>img{width:46px;height:34px;object-fit:contain}
+.fs-ars-txt{flex:1;display:flex;flex-direction:column;gap:4px}.fs-ars-txt b{font-size:13px}
+.fs-pips{display:flex;gap:4px;align-items:center}.fs-pips span{width:16px;height:7px;border-radius:2px;background:#2a2a38}.fs-pips span.on{background:var(--orange)}.fs-pips small{margin-left:6px}
+.fs-ars-strip{display:flex;justify-content:space-between}
+.fs-ars-it{display:flex;flex-direction:column;align-items:center;gap:2px;width:34px;padding:3px 0;border-radius:8px;border:1px solid transparent}
+.fs-ars-it img{width:30px;height:22px;object-fit:contain}
+.fs-ars-it span{font-family:'JetBrains Mono',monospace;font-size:9.5px;color:var(--text-dim)}
+.fs-ars-it.cur{border:1.5px solid var(--orange);background:rgba(251,146,60,.12)}.fs-ars-it.cur span{color:var(--orange)}
+.fs-ars-it.lock img{filter:grayscale(1);opacity:.35}
+.fs-lad{position:relative;display:flex;justify-content:space-between;padding:0 2px}
+.fs-lad-line,.fs-lad-fill{position:absolute;left:31px;top:29px;height:4px;border-radius:2px}
+.fs-lad-line{right:31px;background:#2a2a38}
+.fs-lad-fill{width:calc((100% - 62px) * var(--fill));background:linear-gradient(90deg,#60a5fa,#93c5fd)}
+.fs-lad-it{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;width:58px}
+.fs-lad-c{height:62px;display:flex;align-items:center}
+.fs-lad-b{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--border)}
+.fs-lad-b img{width:32px;height:32px;object-fit:contain}
+.fs-lad-it.past img{opacity:.4}.fs-lad-it.fut img{opacity:.4}
+.fs-lad-it.cur .fs-lad-b{width:62px;height:62px;border:2px solid #60a5fa;box-shadow:0 0 16px rgba(96,165,250,.45);background:#0f1726}
+.fs-lad-it.cur .fs-lad-b img{width:50px;height:50px}
+.fs-lad-it b{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text3)}
+.fs-lad-it.cur b{color:#60a5fa}
+.fs-fuse{display:flex;align-items:center;gap:8px}
+.fs-fuse-bar{flex:1;height:6px;border-radius:99px;background:#22222f;overflow:hidden}.fs-fuse-bar div{height:100%;border-radius:99px}
+.fs-fuse-txt{margin-top:-4px}
+.fs-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.fs-cal-hd{text-align:center;font-size:10px;color:var(--text-dim)}
+.fs-cal-d{position:relative;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;font-family:'JetBrains Mono',monospace;font-size:11px;color:#6a6a82;background:#13131b}
+.fs-cal-d i{position:absolute;top:-7px;right:-6px;font-style:normal}
+.fs-cal-d.cur{background:var(--orange);color:#1a0d02;font-weight:700}
+.fs-cal-d.old{background:rgba(251,146,60,.18);color:#c8a080}
+.fs-cal-d.miss{background:var(--surface2);color:var(--red);border:1px solid rgba(248,113,113,.5)}
+.fs-cal-d.off{background:var(--surface2);color:#60a5fa;border:1px solid rgba(96,165,250,.5)}
+.fs-cal-d.sun{background:repeating-linear-gradient(45deg,#16161f 0 4px,#1c1c27 4px 8px)}
+.fs-cal-d.fut{border:1px dashed #2a2a38}
+.fs-cal-d.pre{opacity:.35}
+.fs-cal-d.is-today{box-shadow:0 0 0 2px var(--orange) inset}
+.fs-cal-d.cur.is-today{box-shadow:0 0 0 2px #fff inset}
+.fs-cal-d.today{color:var(--orange);font-weight:700}
+</style>
 <body>
 <div id="splash"><img id="spPhoto" class="sp-photo" alt=""><img id="spLogo" class="sp-logo" src="img/logo_flowscore.webp" alt="FlowScore"><div class="sp-bar"><i></i></div></div>
 <script>
@@ -1890,11 +1960,11 @@ const TOTAL_PTS=ACTIVE_TASKS.reduce((a,t)=>a+t.pts,0);
 const DAILY_GOAL=500; // fixed daily target
 
 const MILESTONES=[
-  {id:'m3', tasks:3,  label:'Esquenta 🔥',  bonus:10},
-  {id:'m5', tasks:5,  label:'No Ritmo 🎯',  bonus:20},
-  {id:'m8', tasks:8,  label:'Produtivo 💪', bonus:40},
-  {id:'m12',tasks:12, label:'Em Chamas 🏆', bonus:80},
-  {id:'m15',tasks:15, label:'MODO DEUS ⚡',  bonus:120},
+  {id:'m3', tasks:3,  label:'Esquenta',  bonus:10},
+  {id:'m5', tasks:5,  label:'No Ritmo',  bonus:20},
+  {id:'m8', tasks:8,  label:'Produtivo', bonus:40},
+  {id:'m12',tasks:12, label:'Em Chamas', bonus:80},
+  {id:'m15',tasks:15, label:'Modo Deus',  bonus:120},
 ];
 
 // Streak milestones: every 5 consecutive 100% days = 300 × multiplier
@@ -1913,7 +1983,7 @@ function getStreakMilestone(n){ // n=1..5 = deuses, n≥6 = Olympus repeating
   }
   // Tier 6+ = Olympus (dia 30, 35, 40...) — bonus = tier * 200 (linear, sem teto)
   const olympusDay=n*5;
-  return{id:'sol', days:olympusDay, label:`Olympus Streak 🏛️`, bonus:n*200, streakN:n, isOlympus:true};
+  return{id:'sol', days:olympusDay, label:'Olympus Streak', bonus:n*200, streakN:n, isOlympus:true};
 }
 
 // 12-color spectrum: red→orange→yellow→green→teal→blue→violet
@@ -2531,7 +2601,7 @@ function recomputeBonus(s, dObj){
   gaining.forEach(id=>{
     s.bonusEarned.push(id);
     const m=MILESTONES.find(m=>m.id===id);
-    if(!window._silentMigration){showToast(`🏅 ${m.label} — Bônus +${m.bonus} pts!`,'bonus');fireParticles();}
+    if(!window._silentMigration){showToast(`${m.label} — Bônus +${m.bonus} pts!`,'bonus',fsAchIcon(m.id,22));fireParticles();}
   });
   if(losing.length){
     s.bonusEarned=s.bonusEarned.filter(id=>!losing.includes(id));
@@ -2629,7 +2699,7 @@ function streakEngineRun(){
   if(msChanged)saveMedalsStore(ms);
   state=loadStateFor(getViewDate());
   if(todayNew.length&&isViewingToday()&&!silent){
-    todayNew.forEach(t=>{const sm=getStreakMilestone(t);showToast(`🔥 ${sm.label} — crédito de +${sm.bonus} pts hoje!`,'bonus');});
+    todayNew.forEach(t=>{const sm=getStreakMilestone(t);showToast(`${sm.label} — crédito de +${sm.bonus} pts hoje!`,'bonus',fsAchIcon(sm.isOlympus?'sol':sm.id,22));});
     fireParticles();
   }
 }
@@ -2782,56 +2852,165 @@ function renderScore(){
   if(bonusOver>0)bf.style.width=Math.min(100,bonusOver)+'%';
 }
 
+var FS_ACH={"m3":[1,"#e05050","<g fill=\"%C%\" fill-opacity=\"0.13\" stroke=\"%C%\" stroke-width=\"1.55\" stroke-opacity=\"0.62\"><polygon points=\"24,3.5 41.8,13.75 41.8,34.25 24,44.5 6.2,34.25 6.2,13.75\"/></g><g fill=\"%C%\"><path transform=\"translate(0 0) scale(1)\" d=\"M24 13c2.5 4.5 7 7.2 7 13.3a7 7 0 0 1-14 0c0-3.4 1.7-5.6 3.6-7.3.2 2.6 1.2 4.3 2.9 4.6-.8-4.1.5-7.6.5-10.6z\"/></g>"],"m5":[2,"#22c55e","<g fill=\"%C%\" fill-opacity=\"0.16\" stroke=\"%C%\" stroke-width=\"1.90\" stroke-opacity=\"0.69\"><polygon points=\"24,3.5 41.8,13.75 41.8,34.25 24,44.5 6.2,34.25 6.2,13.75\"/></g><polyline fill=\"none\" stroke=\"%C%\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.6\" points=\"13 25 18.5 25 21.5 17.5 25.5 31.5 28.5 21.5 30.5 25 35 25\"/>"],"m8":[3,"#3a80e8","<g fill=\"%C%\" fill-opacity=\"0.19\" stroke=\"%C%\" stroke-width=\"2.25\" stroke-opacity=\"0.76\"><polygon points=\"24,3.5 41.8,13.75 41.8,34.25 24,44.5 6.2,34.25 6.2,13.75\"/></g><g transform=\"translate(24 24) scale(.8) translate(-24 -24)\" fill=\"none\" stroke=\"%C%\" stroke-width=\"1\" stroke-opacity=\".45\" stroke-dasharray=\"2 2\"><polygon points=\"24,3.5 41.8,13.75 41.8,34.25 24,44.5 6.2,34.25 6.2,13.75\"/></g><g fill=\"none\" stroke=\"%C%\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"24\" cy=\"24\" r=\"8.5\" stroke-width=\"4.2\" stroke-dasharray=\"3.4 3.27\" stroke-linecap=\"butt\"/><circle cx=\"24\" cy=\"24\" r=\"5\" stroke-width=\"2.2\"/></g>"],"m12":[4,"#f07a30","<g fill=\"%C%\" fill-opacity=\"0.22\" stroke=\"%C%\" stroke-width=\"2.60\" stroke-opacity=\"0.83\"><polygon points=\"24,3.5 41.8,13.75 41.8,34.25 24,44.5 6.2,34.25 6.2,13.75\"/></g><g transform=\"translate(24 24) scale(.8) translate(-24 -24)\" fill=\"none\" stroke=\"%C%\" stroke-width=\"1\" stroke-opacity=\".45\" stroke-dasharray=\"2 2\"><polygon points=\"24,3.5 41.8,13.75 41.8,34.25 24,44.5 6.2,34.25 6.2,13.75\"/></g><g fill=\"%C%\"><path transform=\"translate(4.8 4.2) scale(0.8)\" d=\"M24 13c2.5 4.5 7 7.2 7 13.3a7 7 0 0 1-14 0c0-3.4 1.7-5.6 3.6-7.3.2 2.6 1.2 4.3 2.9 4.6-.8-4.1.5-7.6.5-10.6z\"/><g opacity=\".7\"><path transform=\"translate(-6.5 10) scale(0.55)\" d=\"M24 13c2.5 4.5 7 7.2 7 13.3a7 7 0 0 1-14 0c0-3.4 1.7-5.6 3.6-7.3.2 2.6 1.2 4.3 2.9 4.6-.8-4.1.5-7.6.5-10.6z\"/><path transform=\"translate(28 10) scale(0.55)\" d=\"M24 13c2.5 4.5 7 7.2 7 13.3a7 7 0 0 1-14 0c0-3.4 1.7-5.6 3.6-7.3.2 2.6 1.2 4.3 2.9 4.6-.8-4.1.5-7.6.5-10.6z\"/></g></g>"],"m15":[5,"#b090ff","<g fill=\"%C%\" fill-opacity=\"0.25\" stroke=\"%C%\" stroke-width=\"2.95\" stroke-opacity=\"0.90\"><polygon points=\"24,3.5 41.8,13.75 41.8,34.25 24,44.5 6.2,34.25 6.2,13.75\"/></g><g transform=\"translate(24 24) scale(.8) translate(-24 -24)\" fill=\"none\" stroke=\"%C%\" stroke-width=\"1\" stroke-opacity=\".45\" stroke-dasharray=\"none\"><polygon points=\"24,3.5 41.8,13.75 41.8,34.25 24,44.5 6.2,34.25 6.2,13.75\"/></g><g fill=\"none\" stroke=\"%C%\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.2\"><path d=\"M12 25c3.2-5 7.3-7.6 12-7.6s8.8 2.6 12 7.6c-3.2 5-7.3 7.6-12 7.6s-8.8-2.6-12-7.6z\"/><path d=\"M24 9v4M15.5 12l2 3.2M32.5 12l-2 3.2\"/></g><circle cx=\"24\" cy=\"25\" r=\"3.8\" fill=\"%C%\"/>"],"s5":[1,"#c8d0e0","<g fill=\"%C%\" fill-opacity=\"0.13\" stroke=\"%C%\" stroke-width=\"1.55\" stroke-opacity=\"0.62\"><circle cx=\"24\" cy=\"24\" r=\"20.5\"/></g><g fill=\"%C%\"><path d=\"M14 29.5c4.2.6 8.4-1.2 11.4-5.3 1.7-2.3 2.7-5 3.1-7.9 1.6 2.6 1.8 5.6.8 8.3 2.2-.6 4.3-2.2 5.8-4.4.6 2.8-.4 5.8-2.6 7.9 1.6.1 3.2-.3 4.5-1.2-1.4 3.4-4.9 5.6-9 5.8-4.8.3-9.8-.7-14-3.2z\"/></g><path fill=\"none\" stroke=\"%C%\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" d=\"M10.5 21.5h6M9 25.5h5\"/>"],"s10":[2,"#f07070","<g fill=\"%C%\" fill-opacity=\"0.16\" stroke=\"%C%\" stroke-width=\"1.90\" stroke-opacity=\"0.69\"><circle cx=\"24\" cy=\"24\" r=\"20.5\"/></g><g fill=\"none\" stroke=\"%C%\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.3\"><path d=\"M15.5 32.5 32.5 15.5M32.5 32.5 15.5 15.5M16.3 28.3l3.4 3.4M28.3 31.7l3.4-3.4\"/></g><circle cx=\"14.6\" cy=\"33.4\" r=\"1.6\" fill=\"%C%\"/><circle cx=\"33.4\" cy=\"33.4\" r=\"1.6\" fill=\"%C%\"/>"],"s15":[3,"#ffd23f","<g fill=\"%C%\" fill-opacity=\"0.19\" stroke=\"%C%\" stroke-width=\"2.25\" stroke-opacity=\"0.76\"><circle cx=\"24\" cy=\"24\" r=\"20.5\"/></g><g transform=\"translate(24 24) scale(.8) translate(-24 -24)\" fill=\"none\" stroke=\"%C%\" stroke-width=\"1\" stroke-opacity=\".45\" stroke-dasharray=\"2 2\"><circle cx=\"24\" cy=\"24\" r=\"20.5\"/></g><circle cx=\"24\" cy=\"24\" r=\"5.6\" fill=\"%C%\"/><g fill=\"none\" stroke=\"%C%\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.2\"><line x1=\"32.6\" y1=\"24.0\" x2=\"36.4\" y2=\"24.0\"/><line x1=\"30.1\" y1=\"30.1\" x2=\"32.8\" y2=\"32.8\"/><line x1=\"24.0\" y1=\"32.6\" x2=\"24.0\" y2=\"36.4\"/><line x1=\"17.9\" y1=\"30.1\" x2=\"15.2\" y2=\"32.8\"/><line x1=\"15.4\" y1=\"24.0\" x2=\"11.6\" y2=\"24.0\"/><line x1=\"17.9\" y1=\"17.9\" x2=\"15.2\" y2=\"15.2\"/><line x1=\"24.0\" y1=\"15.4\" x2=\"24.0\" y2=\"11.6\"/><line x1=\"30.1\" y1=\"17.9\" x2=\"32.8\" y2=\"15.2\"/></g>"],"s20":[4,"#22d3ee","<g fill=\"%C%\" fill-opacity=\"0.22\" stroke=\"%C%\" stroke-width=\"2.60\" stroke-opacity=\"0.83\"><circle cx=\"24\" cy=\"24\" r=\"20.5\"/></g><g transform=\"translate(24 24) scale(.8) translate(-24 -24)\" fill=\"none\" stroke=\"%C%\" stroke-width=\"1\" stroke-opacity=\".45\" stroke-dasharray=\"2 2\"><circle cx=\"24\" cy=\"24\" r=\"20.5\"/></g><g stroke=\"%C%\" stroke-width=\"1.4\" stroke-linecap=\"round\"><line x1=\"45.3\" y1=\"24.0\" x2=\"47.6\" y2=\"24.0\"/><line x1=\"42.4\" y1=\"34.6\" x2=\"44.4\" y2=\"35.8\"/><line x1=\"34.7\" y1=\"42.4\" x2=\"35.8\" y2=\"44.4\"/><line x1=\"24.0\" y1=\"45.3\" x2=\"24.0\" y2=\"47.6\"/><line x1=\"13.4\" y1=\"42.4\" x2=\"12.2\" y2=\"44.4\"/><line x1=\"5.6\" y1=\"34.6\" x2=\"3.6\" y2=\"35.8\"/><line x1=\"2.7\" y1=\"24.0\" x2=\"0.4\" y2=\"24.0\"/><line x1=\"5.6\" y1=\"13.4\" x2=\"3.6\" y2=\"12.2\"/><line x1=\"13.3\" y1=\"5.6\" x2=\"12.2\" y2=\"3.6\"/><line x1=\"24.0\" y1=\"2.7\" x2=\"24.0\" y2=\"0.4\"/><line x1=\"34.7\" y1=\"5.6\" x2=\"35.8\" y2=\"3.6\"/><line x1=\"42.4\" y1=\"13.3\" x2=\"44.4\" y2=\"12.2\"/></g><g fill=\"none\" stroke=\"%C%\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.3\"><path d=\"M24 13v23M17.5 15v4.5a6.5 6.5 0 0 0 13 0V15\"/><path d=\"M16 17.2 17.5 13.5 19 17.2M22.5 15.7 24 12 25.5 15.7M29 17.2 30.5 13.5 32 17.2\"/></g>"],"s25":[5,"#b8a0ff","<g fill=\"%C%\" fill-opacity=\"0.25\" stroke=\"%C%\" stroke-width=\"2.95\" stroke-opacity=\"0.90\"><circle cx=\"24\" cy=\"24\" r=\"20.5\"/></g><g transform=\"translate(24 24) scale(.8) translate(-24 -24)\" fill=\"none\" stroke=\"%C%\" stroke-width=\"1\" stroke-opacity=\".45\" stroke-dasharray=\"none\"><circle cx=\"24\" cy=\"24\" r=\"20.5\"/></g><g stroke=\"%C%\" stroke-width=\"1.4\" stroke-linecap=\"round\"><line x1=\"45.3\" y1=\"24.0\" x2=\"47.6\" y2=\"24.0\"/><line x1=\"42.4\" y1=\"34.6\" x2=\"44.4\" y2=\"35.8\"/><line x1=\"34.7\" y1=\"42.4\" x2=\"35.8\" y2=\"44.4\"/><line x1=\"24.0\" y1=\"45.3\" x2=\"24.0\" y2=\"47.6\"/><line x1=\"13.4\" y1=\"42.4\" x2=\"12.2\" y2=\"44.4\"/><line x1=\"5.6\" y1=\"34.6\" x2=\"3.6\" y2=\"35.8\"/><line x1=\"2.7\" y1=\"24.0\" x2=\"0.4\" y2=\"24.0\"/><line x1=\"5.6\" y1=\"13.4\" x2=\"3.6\" y2=\"12.2\"/><line x1=\"13.3\" y1=\"5.6\" x2=\"12.2\" y2=\"3.6\"/><line x1=\"24.0\" y1=\"2.7\" x2=\"24.0\" y2=\"0.4\"/><line x1=\"34.7\" y1=\"5.6\" x2=\"35.8\" y2=\"3.6\"/><line x1=\"42.4\" y1=\"13.3\" x2=\"44.4\" y2=\"12.2\"/></g><path fill=\"%C%\" d=\"M27 9.5 16 26h7l-2.8 12.5L32 21.5h-7.2l2.2-12z\"/>"],"sol":[6,"#f5c842","<g fill=\"%C%\" fill-opacity=\"0.28\" stroke=\"%C%\" stroke-width=\"3.30\" stroke-opacity=\"0.97\"><circle cx=\"24\" cy=\"24\" r=\"20.5\"/></g><g transform=\"translate(24 24) scale(.8) translate(-24 -24)\" fill=\"none\" stroke=\"%C%\" stroke-width=\"1\" stroke-opacity=\".45\" stroke-dasharray=\"none\"><circle cx=\"24\" cy=\"24\" r=\"20.5\"/></g><g stroke=\"%C%\" stroke-width=\"1.8\" stroke-linecap=\"round\"><line x1=\"45.3\" y1=\"24.0\" x2=\"47.6\" y2=\"24.0\"/><line x1=\"43.7\" y1=\"32.2\" x2=\"45.8\" y2=\"33.0\"/><line x1=\"39.1\" y1=\"39.1\" x2=\"40.7\" y2=\"40.7\"/><line x1=\"32.2\" y1=\"43.7\" x2=\"33.0\" y2=\"45.8\"/><line x1=\"24.0\" y1=\"45.3\" x2=\"24.0\" y2=\"47.6\"/><line x1=\"15.8\" y1=\"43.7\" x2=\"15.0\" y2=\"45.8\"/><line x1=\"8.9\" y1=\"39.1\" x2=\"7.3\" y2=\"40.7\"/><line x1=\"4.3\" y1=\"32.2\" x2=\"2.2\" y2=\"33.0\"/><line x1=\"2.7\" y1=\"24.0\" x2=\"0.4\" y2=\"24.0\"/><line x1=\"4.3\" y1=\"15.8\" x2=\"2.2\" y2=\"15.0\"/><line x1=\"8.9\" y1=\"8.9\" x2=\"7.3\" y2=\"7.3\"/><line x1=\"15.8\" y1=\"4.3\" x2=\"15.0\" y2=\"2.2\"/><line x1=\"24.0\" y1=\"2.7\" x2=\"24.0\" y2=\"0.4\"/><line x1=\"32.2\" y1=\"4.3\" x2=\"33.0\" y2=\"2.2\"/><line x1=\"39.1\" y1=\"8.9\" x2=\"40.7\" y2=\"7.3\"/><line x1=\"43.7\" y1=\"15.8\" x2=\"45.8\" y2=\"15.0\"/></g><g fill=\"%C%\"><path d=\"M12.5 19.5 24 12l11.5 7.5z\"/><rect x=\"13\" y=\"20.5\" width=\"22\" height=\"2.4\" rx=\".6\"/><rect x=\"14.8\" y=\"24\" width=\"2.6\" height=\"9\"/><rect x=\"20\" y=\"24\" width=\"2.6\" height=\"9\"/><rect x=\"25.4\" y=\"24\" width=\"2.6\" height=\"9\"/><rect x=\"30.6\" y=\"24\" width=\"2.6\" height=\"9\"/><rect x=\"12\" y=\"34\" width=\"24\" height=\"2.6\" rx=\".6\"/></g>"],"meta":[2,"#14d4b4","<g fill=\"%C%\" fill-opacity=\"0.16\" stroke=\"%C%\" stroke-width=\"1.90\" stroke-opacity=\"0.69\"><circle cx=\"24\" cy=\"24\" r=\"20.5\"/></g><g fill=\"none\" stroke=\"%C%\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><circle cx=\"24\" cy=\"24\" r=\"10\" opacity=\".55\"/><circle cx=\"24\" cy=\"24\" r=\"5\" opacity=\".55\"/></g><path fill=\"none\" stroke=\"%C%\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"3\" d=\"M18.5 24.5l4 4 8-9\"/>"],"sem":[1,"#5aa2e6","<g fill=\"%C%\" fill-opacity=\"0.13\" stroke=\"%C%\" stroke-width=\"1.55\" stroke-opacity=\"0.62\"><path d=\"M24 3.5 40.5 9.5V24c0 10.4-7 17.4-16.5 20.5C14.5 41.4 7.5 34.4 7.5 24V9.5z\"/></g><g fill=\"%C%\"><polygon points=\"24.0,17.5 26.0,22.3 31.1,22.7 27.2,26.0 28.4,31.1 24.0,28.4 19.6,31.1 20.8,26.0 16.9,22.7 22.0,22.3\"/></g>"],"mes":[2,"#4f8cf0","<g fill=\"%C%\" fill-opacity=\"0.16\" stroke=\"%C%\" stroke-width=\"1.90\" stroke-opacity=\"0.69\"><path d=\"M24 3.5 40.5 9.5V24c0 10.4-7 17.4-16.5 20.5C14.5 41.4 7.5 34.4 7.5 24V9.5z\"/></g><g fill=\"%C%\"><polygon points=\"19.5,19.7 21.0,23.4 25.0,23.7 22.0,26.3 22.9,30.2 19.5,28.1 16.1,30.2 17.0,26.3 14.0,23.7 18.0,23.4\"/><polygon points=\"28.5,19.7 30.0,23.4 34.0,23.7 31.0,26.3 31.9,30.2 28.5,28.1 25.1,30.2 26.0,26.3 23.0,23.7 27.0,23.4\"/></g>"],"ano":[3,"#7fb2ff","<g fill=\"%C%\" fill-opacity=\"0.19\" stroke=\"%C%\" stroke-width=\"2.25\" stroke-opacity=\"0.76\"><path d=\"M24 3.5 40.5 9.5V24c0 10.4-7 17.4-16.5 20.5C14.5 41.4 7.5 34.4 7.5 24V9.5z\"/></g><g transform=\"translate(24 24) scale(.8) translate(-24 -24)\" fill=\"none\" stroke=\"%C%\" stroke-width=\"1\" stroke-opacity=\".45\" stroke-dasharray=\"2 2\"><path d=\"M24 3.5 40.5 9.5V24c0 10.4-7 17.4-16.5 20.5C14.5 41.4 7.5 34.4 7.5 24V9.5z\"/></g><g fill=\"%C%\"><polygon points=\"24.0,14.9 25.5,18.5 29.3,18.8 26.4,21.3 27.3,25.0 24.0,23.0 20.7,25.0 21.6,21.3 18.7,18.8 22.5,18.5\"/><polygon points=\"18.0,24.0 19.3,27.2 22.8,27.5 20.1,29.7 20.9,33.0 18.0,31.2 15.1,33.0 15.9,29.7 13.2,27.5 16.7,27.2\"/><polygon points=\"30.0,24.0 31.3,27.2 34.8,27.5 32.1,29.7 32.9,33.0 30.0,31.2 27.1,33.0 27.9,29.7 25.2,27.5 28.7,27.2\"/></g>"],"rec":[5,"#f5c842","<g fill=\"%C%\" fill-opacity=\"0.25\" stroke=\"%C%\" stroke-width=\"2.95\" stroke-opacity=\"0.90\"><path d=\"M24 3.5 40.5 9.5V24c0 10.4-7 17.4-16.5 20.5C14.5 41.4 7.5 34.4 7.5 24V9.5z\"/></g><g transform=\"translate(24 24) scale(.8) translate(-24 -24)\" fill=\"none\" stroke=\"%C%\" stroke-width=\"1\" stroke-opacity=\".45\" stroke-dasharray=\"none\"><path d=\"M24 3.5 40.5 9.5V24c0 10.4-7 17.4-16.5 20.5C14.5 41.4 7.5 34.4 7.5 24V9.5z\"/></g><g fill=\"%C%\"><path d=\"M18 14.5h12v5.2a6 6 0 0 1-12 0z\"/><rect x=\"22.8\" y=\"25\" width=\"2.4\" height=\"5\"/><rect x=\"19\" y=\"30.5\" width=\"10\" height=\"3\" rx=\".8\"/></g><path fill=\"none\" stroke=\"%C%\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\" d=\"M18 15.5h-2.7a3 3 0 0 0 2.9 5M30 15.5h2.7a3 3 0 0 1-2.9 5\"/>"]};
+// ═══════════════════════════════════════════════
+// PAINEL DE STREAK / PATENTE / ARSENAL (22/12/2026)
+// Ícones SVG das conquistas: FS_ACH[id] = [nível, cor, svg com %C% no lugar da cor]
+// ═══════════════════════════════════════════════
+function fsAchIcon(k,size,state){
+  var d=FS_ACH[k];if(!d)return'';
+  var off=state==='off',c=off?'#5a5a70':d[1];
+  var st='flex-shrink:0;display:block;'+(!off&&d[0]>=4?'filter:drop-shadow(0 0 '+(2+d[0])+'px '+c+'88);':'')+(off?'opacity:.55;':'');
+  return '<svg viewBox="-1 -1 50 50" width="'+size+'" height="'+size+'" style="'+st+'" aria-hidden="true">'+d[2].split('%C%').join(c)+'</svg>';
+}
+function fsAchRing(k,size,pct,color){
+  var r=size/2-1.5,circ=2*Math.PI*r,dash=circ*Math.max(0,Math.min(100,pct))/100,h=size/2;
+  return '<span class="fs-ring" style="width:'+size+'px;height:'+size+'px">'+fsAchIcon(k,size,'off')
+    +'<svg viewBox="0 0 '+size+' '+size+'" width="'+size+'" height="'+size+'" aria-hidden="true"><circle cx="'+h+'" cy="'+h+'" r="'+r.toFixed(1)+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="'+dash.toFixed(1)+' '+circ.toFixed(1)+'" transform="rotate(-90 '+h+' '+h+')"/></svg></span>';
+}
+function fsStreakTierIcon(t){return t<=5?['s5','s10','s15','s20','s25'][t-1]:'sol';}
+function fsSegs(n,filled,color,cls){
+  var h='<div class="fs-segs'+(cls?' '+cls:'')+'">';
+  for(var i=0;i<n;i++)h+='<span style="background:'+(i<filled?color:'#2a2a38')+'"></span>';
+  return h+'</div>';
+}
+function fsDailyCardHTML(doneTasks){
+  var earned=MILESTONES.filter(function(m){return state.bonusEarned.includes(m.id);});
+  var next=MILESTONES.find(function(m){return !state.bonusEarned.includes(m.id);});
+  var icons=earned.map(function(m){return fsAchIcon(m.id,22);}).join('');
+  var top,bar,chips;
+  if(!next){
+    var last=MILESTONES[MILESTONES.length-1];
+    top=fsAchIcon(last.id,40)+'<div class="fs-dc-txt"><div class="fs-dc-title">'+last.label+' <span class="fs-tag" style="--c:#b090ff">DIÁRIA</span></div><div class="fs-dc-sub">'+doneTasks+' tarefas hoje · todas as medalhas do dia</div></div>';
+    bar=fsSegs(last.tasks,last.tasks,'#b090ff','fs-segs-day');
+    chips='';
+  } else {
+    var c=FS_ACH[next.id][1],after=MILESTONES[MILESTONES.indexOf(next)+1];
+    top=fsAchRing(next.id,40,doneTasks/next.tasks*100,c)+'<div class="fs-dc-txt"><div class="fs-dc-title">'+next.label+' <span class="fs-tag" style="--c:'+c+'">DIÁRIA</span></div><div class="fs-dc-sub">'+Math.min(doneTasks,next.tasks)+' de '+next.tasks+' tarefas hoje</div></div>';
+    bar=fsSegs(next.tasks,Math.min(doneTasks,next.tasks),c,'fs-segs-day');
+    chips='<div class="fs-chips"><span class="fs-chip" style="color:'+c+'">'+fsAchIcon(next.id,18)+'+'+next.bonus+' pts</span>'
+      +(after?'<span class="fs-chip dim">'+fsAchIcon(after.id,18,'off')+'depois: '+after.label+' '+after.tasks+'</span>':'')+'</div>';
+  }
+  return '<div class="fs-daily"><div class="fs-dc-top">'+top+(icons?'<div class="fs-dc-earned" title="Conquistadas hoje">'+icons+'</div>':'')+'</div>'+bar+chips+'</div>';
+}
+var FS_ARSENAL=[['pistola','Pistola',1],['r357','.357',6],['escopeta','Escopeta',11],['fuzil','Fuzil',16],['rifle50','Rifle .50',21],['rpg','RPG',26],['tanque','Tanque',31],['caca','Caça',36],['portaavioes','Porta-aviões',41]];
+function fsArsenalHTML(streak){
+  var s=Math.max(streak,1),ci=0;
+  FS_ARSENAL.forEach(function(a,i){if(a[2]<=s)ci=i;});
+  var cur=FS_ARSENAL[ci],nxt=FS_ARSENAL[ci+1]||null;
+  var special=streak>=5&&streak<=25&&streak%5===0;
+  var m=(Math.floor(streak/5)+1)*5,hasSpecial=m<=25&&(!nxt||m<nxt[2]);
+  var parts=[],targets=[];
+  if(hasSpecial){parts.push('especial no dia '+m);targets.push(m);}
+  if(nxt){parts.push(nxt[1]+' no dia '+nxt[2]);targets.push(nxt[2]);}
+  var daysTo=targets.length?Math.min.apply(null,targets)-streak:0;
+  var ammo=getStreakAmmo(streak),pips='';
+  for(var i=0;i<5;i++)pips+='<span class="'+(i<ammo?'on':'')+'"></span>';
+  var strip='<div class="fs-ars-strip">';
+  FS_ARSENAL.forEach(function(a,i){
+    strip+='<div class="fs-ars-it'+(i===ci?' cur':'')+(i>ci?' lock':'')+'" title="'+a[1]+' · dia '+a[2]+'"><img src="'+STREAK_IMG[a[0]]+'" alt="'+a[1]+'"><span>'+a[2]+'</span></div>';
+  });
+  strip+='</div>';
+  return '<div class="fs-blk"><div class="fs-blk-h"><span>Arsenal</span><small>arma muda a cada 5 dias</small></div>'
+    +'<div class="fs-ars-cur"><img src="'+getStreakIcon(streak)+'" alt=""><div class="fs-ars-txt"><div class="fs-row"><b>'+cur[1]+(special?' especial':'')+'</b>'+(daysTo?'<span class="fs-mono" style="color:var(--orange)">'+daysTo+(daysTo===1?' dia':' dias')+'</span>':'')+'</div>'
+    +'<div class="fs-pips">'+pips+'<small>munição '+ammo+'/5</small></div>'
+    +(parts.length?'<small>'+parts.join(' · ')+'</small>':'<small>arsenal completo</small>')+'</div></div>'+strip+'</div>';
+}
+function fsLadderHTML(streak){
+  var p=loadPatente(),r=p.rank,inSeg=streak%5;
+  var from=r<0?0:Math.max(0,Math.min(r-1,PATENTE_MAX_RANK-4));
+  var base=Math.max(Math.floor(streak/5),p.lastSeenStreakMultiple||0);
+  var items='',ci=r-from;
+  for(var i=from;i<=from+4;i++){
+    var d=PATENTES_DATA[i],cls=i<r?'past':(i===r?'cur':'fut');
+    var when=i<r?'antes':(i===r?'agora':'dia '+((base+(i-r))*5));
+    items+='<div class="fs-lad-it '+cls+'"><div class="fs-lad-c"><div class="fs-lad-b"><img src="'+d.img+'" alt="'+d.name+'"></div></div><b>'+d.abbrev+'</b><small>'+when+'</small></div>';
+  }
+  var fill=r<0?0:Math.min(1,(ci+(r<PATENTE_MAX_RANK?inSeg/5:0))/4);
+  var fuse;
+  if(r<0){
+    fuse='<small class="fs-fuse-txt">Sem patente · streak 5 recupera Private.</small>';
+  } else {
+    var since=daysBetweenISO(p.lastPromotionAt,gdk(todayBrasilia()));
+    var rem=Math.max(0,PATENTE_DECAY_DAYS-since);
+    var dl=new Date(p.lastPromotionAt+'T00:00:00');dl.setDate(dl.getDate()+PATENTE_DECAY_DAYS);
+    var dd=String(dl.getDate()).padStart(2,'0')+'/'+String(dl.getMonth()+1).padStart(2,'0');
+    var down=r>0?PATENTES_DATA[r-1].abbrev:'sem patente';
+    var col=rem<=7?'var(--red)':'#fbbf24';
+    fuse='<div class="fs-fuse"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 2 16 4.5V10c0 4-2.7 6.6-6 8-3.3-1.4-6-4-6-8V4.5z" fill="none" stroke="'+col+'" stroke-width="1.6"/></svg><div class="fs-fuse-bar"><div style="width:'+(rem/PATENTE_DECAY_DAYS*100).toFixed(0)+'%;background:'+col+'"></div></div><span class="fs-mono" style="color:'+col+'">'+rem+'d</span></div>'
+      +'<small class="fs-fuse-txt">Sem promoção até '+dd+', cai para '+down+'.</small>';
+  }
+  return '<div class="fs-blk"><div class="fs-blk-h"><span>Escada de patentes</span><small>'+(r<0?'sem patente':(r+1)+' de 20')+' · topo: GOA</small></div>'
+    +'<div class="fs-lad" style="--fill:'+fill.toFixed(3)+'"><div class="fs-lad-line"></div><div class="fs-lad-fill"></div>'+items+'</div>'+fuse+'</div>';
+}
+function fsCalendarHTML(streak,nsm){
+  var today=todayBrasilia(),h=loadHistory(),tState=isViewingToday()?state:loadStateFor(today);
+  var counted=[];
+  for(var i=0;i<=3650;i++){
+    var d=new Date(today);d.setDate(d.getDate()-i);
+    if(d.getDay()===0&&!sundayProductiveMode)continue;
+    var k=gdk(d),isT=i===0,off=isT?tState.dayOff:(h[k]&&h[k].dayOff);
+    if(off)continue;
+    var pc=isT?pctFor(tState):((h[k]&&h[k].pct)||0);
+    if(pc>=100)counted.push(k);else if(!isT)break;
+  }
+  var ord={};counted.forEach(function(k,i){ord[k]=counted.length-i;});
+  // projeção do próximo marco
+  var ghostKey=null,need=nsm.days-streak,cur=new Date(today),tk=gdk(today);
+  if(ord[tk])cur.setDate(cur.getDate()+1);
+  for(var g=0;g<120&&need>0;g++){
+    if(!(cur.getDay()===0&&!sundayProductiveMode)){need--;if(need===0){ghostKey=gdk(cur);break;}}
+    cur.setDate(cur.getDate()+1);
+  }
+  var keys=Object.keys(h).sort(),firstKey=keys[0]||tk;
+  var s=new Date(today);s.setDate(s.getDate()-21);s.setDate(s.getDate()-((s.getDay()+6)%7));
+  var cells='';
+  ['S','T','Q','Q','S','S','D'].forEach(function(x){cells+='<span class="fs-cal-hd">'+x+'</span>';});
+  for(var j=0;j<28;j++){
+    var d2=new Date(s);d2.setDate(s.getDate()+j);
+    var k2=gdk(d2),isT2=k2===tk,sun=d2.getDay()===0&&!sundayProductiveMode,cls;
+    if(d2>today)cls=sun?'sun':'fut';
+    else if(sun)cls='sun';
+    else if(isT2?tState.dayOff:(h[k2]&&h[k2].dayOff))cls='off';
+    else if(ord[k2])cls='cur';
+    else if(isT2)cls='today';
+    else if(((h[k2]&&h[k2].pct)||0)>=100)cls='old';
+    else if(k2<firstKey)cls='pre';
+    else cls='miss';
+    var mk='';
+    if(ord[k2]&&ord[k2]%5===0)mk=fsAchIcon(fsStreakTierIcon(ord[k2]/5),16);
+    else if(k2===ghostKey)mk=fsAchIcon(nsm.isOlympus?'sol':nsm.id,16,'off');
+    cells+='<div class="fs-cal-d '+cls+(isT2?' is-today':'')+'">'+d2.getDate()+(mk?'<i>'+mk+'</i>':'')+'</div>';
+  }
+  return '<div class="fs-blk"><div class="fs-blk-h"><span>Sequência</span><small>domingo e folga não quebram</small></div><div class="fs-cal">'+cells+'</div></div>';
+}
+function fsStreakPanelHTML(){
+  var streak=calcCurrentStreak();
+  var nsm=getStreakMilestone(earnedStreakTiers(streak)+1);
+  var iid=nsm.isOlympus?'sol':nsm.id,c=FS_ACH[iid][1];
+  var inSeg=streak%5,left=nsm.days-streak;
+  var open=localStorage.getItem('fs_streak_drawer')==='1';
+  var html='<button type="button" class="fs-sbar'+(open?' open':'')+'" style="--c:'+c+'" onclick="event.stopPropagation();fsToggleStreakDrawer()" aria-expanded="'+(open?'true':'false')+'">'
+    +fsAchRing(iid,34,inSeg/5*100,c)
+    +'<span class="fs-sbar-mid"><span class="fs-row"><b>'+nsm.label+'</b><span class="fs-mono" style="color:'+c+'">faltam '+left+(left===1?' dia':' dias')+' · +'+nsm.bonus+'</span></span>'+fsSegs(5,inSeg,c)+'</span>'
+    +'<svg class="fs-chev" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="#c8c8d8" stroke-width="2" stroke-linecap="round"/></svg></button>';
+  if(open){
+    html+='<div class="fs-drawer" style="--c:'+c+'">'+fsArsenalHTML(streak)+'<div class="fs-sep"></div>'+fsLadderHTML(streak)+'<div class="fs-sep"></div>'+fsCalendarHTML(streak,nsm)+'</div>';
+  }
+  return html;
+}
+function fsToggleStreakDrawer(){
+  var open=localStorage.getItem('fs_streak_drawer')==='1';
+  localStorage.setItem('fs_streak_drawer',open?'0':'1');
+  renderMilestones();
+}
 function renderMilestones(){
   const w=document.getElementById('milestones');
+  if(!w)return;
   const vd=getViewDate();
-  if(state.dayOff||isSundayFor(vd)){w.innerHTML='';return}
-
-  const chips=[];
+  const rest=state.dayOff||isSundayFor(vd);
   const doneTasks=state.done.length+((state.missaoLevel||0)>0?1:0)+((state.resolverInLevel||0)>0?1:0)+((state.resolverOutLevel||0)>0?1:0)+((state.treinoLevel||0)>0?1:0);
-
-  // ── Task milestones: earned + next only ──
-  let foundNext=false;
-  for(const m of MILESTONES){
-    const earned=state.bonusEarned.includes(m.id);
-    if(earned){
-      // Earned: show ✓ in green, spaced
-      chips.push({earned:true,label:m.label,sub:`${m.tasks} `,checkmark:'✓',bonus:`+${m.bonus}`,streak:false});
-    } else if(!foundNext){
-      // Next: show countdown (tarefas faltando)
-      const remaining=Math.max(0,m.tasks-doneTasks);
-      chips.push({earned:false,label:m.label,sub:`${remaining} `,checkmark:'✓',bonus:`+${m.bonus}`,streak:false,countdown:true});
-      foundNext=true;
-    }
-  }
-
-  // ── Streak milestones: earned tiers + next tier ──
-  const streak=calcCurrentStreak();
-  const maxTier=earnedStreakTiers(streak);
-  for(let t=1;t<=maxTier;t++){
-    const sm=getStreakMilestone(t);
-    chips.push({earned:true,label:sm.label,sub:`${sm.days}d`,bonus:`+${sm.bonus}`,streak:true});
-  }
-  // Next streak tier with countdown
-  const nextTier=maxTier+1;
-  const nsm=getStreakMilestone(nextTier);
-  const daysNeeded=nsm.days;
-  const daysRemaining=Math.max(0,daysNeeded-streak);
-  chips.push({earned:false,label:nsm.label,sub:`${daysRemaining}d`,bonus:`+${nsm.bonus}`,streak:true,countdown:true});
-
-  w.innerHTML=chips.map(c=>{
-    const cls=c.earned?'unlocked':'locked';
-    const icon=c.streak?(c.earned?'🔥':'🔒'):(c.earned?'🏅':'🔒');
-    let subHtml;
-    if(c.streak){
-      subHtml=`<span style="font-family:'JetBrains Mono',monospace;opacity:.7">${c.sub} ${c.bonus}</span>`;
-    } else {
-      // Task milestone: number + spaced ✓ (green if earned)
-      const checkColor=c.earned?'#4ade80':'rgba(255,255,255,0.4)';
-      subHtml=`<span style="font-family:'JetBrains Mono',monospace;opacity:.8">${c.sub}<span style="color:${checkColor};margin-left:1px">${c.checkmark}</span> ${c.bonus}</span>`;
-    }
-    return`<div class="mchip ${cls}">${icon} ${c.label} ${subHtml}</div>`;
-  }).join('');
+  w.innerHTML=(rest?'':fsDailyCardHTML(doneTasks))+fsStreakPanelHTML();
 }
 
 // Configuração unificada de cards multi-nível (substitui branches duplicados em renderTasks)
@@ -5462,9 +5641,9 @@ function loadTaskNotes(){
   return result;
 }
 
-function showToast(msg,type=''){
+function showToast(msg,type='',iconHtml){
   const w=document.getElementById('toastWrap'),el=document.createElement('div');
-  el.className=`toast ${type}`;el.textContent=msg;w.appendChild(el);
+  el.className=`toast ${type}`;el.textContent=msg;if(iconHtml)el.insertAdjacentHTML('afterbegin',iconHtml);w.appendChild(el);
   setTimeout(()=>{el.style.animation='toastOut .3s forwards';setTimeout(()=>el.remove(),300)},3500);
 }
 
@@ -8309,7 +8488,7 @@ let _fsIdCounter=0;
 function showMedalReason(medalId){
   const d=MEDAL_DEFS[medalId];
   if(!d)return;
-  showToast((d.icon||'🏅')+' '+d.title,'bonus');
+  if(typeof FS_ACH!=='undefined'&&FS_ACH[medalId])showToast(d.title,'bonus',fsAchIcon(medalId,22));else showToast((d.icon||'🏅')+' '+d.title,'bonus');
 }
 
 function fsMkBadge(medalId, animate){
@@ -8613,7 +8792,7 @@ function renderMedalChest(){
   // Toast + celebração grande para novas medalhas (só quando realmente novas)
   for(const id of newMedals){
     const d=MEDAL_DEFS[id];
-    if(d)showToast(`🏅 ${d.title}`,'bonus');
+    if(d){if(FS_ACH[id])showToast(d.title,'bonus',fsAchIcon(id,22));else showToast(`🏅 ${d.title}`,'bonus');}
   }
   if(countIncreased){
     newMedals.forEach(function(id){
