@@ -817,6 +817,13 @@ if (_auth) _auth.onAuthStateChanged(async user => {
 .fs-cal-d.is-today{box-shadow:0 0 0 2px var(--orange) inset}
 .fs-cal-d.cur.is-today{box-shadow:0 0 0 2px #fff inset}
 .fs-cal-d.today{color:var(--orange);font-weight:700}
+.fs-sbar.god-on{position:relative;overflow:hidden;border-color:color-mix(in srgb,var(--g) 70%,transparent);box-shadow:0 0 14px -5px var(--g)}
+.fs-sbar.god-on::after{content:'';position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.16),transparent);animation:fsShine 5s ease-in-out infinite;pointer-events:none}
+@keyframes fsShine{0%{left:-40%}30%,100%{left:120%}}
+.fs-god-act{display:block;line-height:0;animation:fsGodPulse 2.6s ease-in-out infinite}
+@keyframes fsGodPulse{0%,100%{filter:drop-shadow(0 0 1px var(--g))}50%{filter:drop-shadow(0 0 7px var(--g))}}
+@media (prefers-reduced-motion:reduce){.fs-sbar.god-on::after,.fs-god-act{animation:none}}
+.fs-wdrop{display:flex;align-items:center;gap:8px;margin:2px 0 6px}.fs-wdrop-p{display:inline-flex;gap:3px}.fs-wdrop-p span{width:12px;height:5px;border-radius:2px;background:#2a2a38}.fs-wdrop-p span.bad{background:var(--red)}
 .fs-cal-d.shield{background:rgba(124,196,255,.12);color:#7cc4ff;border:1px solid rgba(124,196,255,.55)}
 .fs-shields{display:inline-flex;gap:2px;vertical-align:middle;margin-left:6px}
 .fs-wkbox{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;background:#13131b}
@@ -2594,26 +2601,39 @@ function showPatenteDetail(){
 // Calculate current streak (consecutive 100%+ days, excl. Sunday & dayOff)
 
 // Sequência completa (com escudos), do primeiro dia do histórico até hoje.
-// days[k] = {t:'hit'|'shield'|'miss'|'open'|'off', run}
+// days[k] = {t:'hit'|'shield'|'miss'|'open'|'off', run, prev, wl, wb, wmiss, wdrop}
+// ARMA (V2, a partir de 21/12/2026): nível 0–50 que persiste. Parte do streak do início de 21/12.
+// Sobe 1 por dia com meta batida; cai 1 a cada 4 dias ativos sem meta (contador zera na meta e após cada queda).
+// Antes de 21/12 a arma era o próprio streak (regra antiga, só histórico).
+const WEAPON_MAX=50,WEAPON_DROP_DAYS=4;
 function fsStreakSeries(){
   const h=loadHistory(),today=todayBrasilia(),tk=gdk(today);
   const tState=isViewingToday()?state:loadStateFor(today);
   const keys=Object.keys(h).sort();
   let d=keys.length?new Date(keys[0]+'T00:00:00'):new Date(today);
   if(d>today)d=new Date(today);
-  const ctx={run:0,shields:0,v2:false},days={};let best=0;
+  const ctx={run:0,shields:0,v2:false},days={},drops=[];let best=0,wl=0,wmiss=0,wv2=false;
   for(;d<=today;d.setDate(d.getDate()+1)){
     if(d.getDay()===0&&!sundayProductiveMode)continue;
     const k=gdk(d),isT=k===tk;
     const off=isT?tState.dayOff:(h[k]&&h[k].dayOff);
-    if(off){days[k]={t:'off',run:ctx.run};continue;}
+    if(off){days[k]={t:'off',run:ctx.run,prev:ctx.run,wl:wl,wb:wl,wmiss:wmiss};continue;}
     const pct=isT?pctFor(tState):((h[k]&&h[k].pct)||0);
+    const prev=ctx.run;
     const t=fsStreakStep(ctx,k,pct,isT);
     if(ctx.run>best)best=ctx.run;
-    days[k]={t:t,run:ctx.run};
+    let wb=wl,wdrop=false;
+    if(!fsIsV2(k)){wl=ctx.run;wb=prev;}
+    else{
+      if(!wv2){wv2=true;wl=Math.min(WEAPON_MAX,prev);wb=wl;}
+      if(t==='hit'){wl=Math.min(WEAPON_MAX,wl+1);wmiss=0;}
+      else if(t!=='open'){wmiss++;if(wmiss>=WEAPON_DROP_DAYS){wl=Math.max(0,wl-1);wmiss=0;wdrop=true;drops.push(k);}}
+    }
+    days[k]={t:t,run:ctx.run,prev:prev,wl:wl,wb:wb,wmiss:wmiss,wdrop:wdrop};
   }
   if(!ctx.v2&&fsIsV2(tk))ctx.shields=Math.min(STREAK_SHIELD_MAX,Math.floor(ctx.run/STREAK_SHIELD_EVERY));
-  return {run:ctx.run,shields:ctx.shields,best:best,days:days};
+  if(!wv2)wl=fsIsV2(tk)?Math.min(WEAPON_MAX,ctx.run):ctx.run;
+  return {run:ctx.run,shields:ctx.shields,best:best,days:days,wl:wl,wmiss:wmiss,drops:drops};
 }
 // Melhor sequência dentro de um intervalo, usando a série global (escudos contam como neutros)
 function fsBestStreakInRange(fromK,toK,okFn){
@@ -2630,6 +2650,47 @@ function fsBestStreakInRange(fromK,toK,okFn){
 function calcBestStreak(){return fsStreakSeries().best;}
 function calcCurrentStreak(){return fsStreakSeries().run;}
 function calcStreakShields(){return fsStreakSeries().shields;}
+function calcWeaponLevel(){return fsStreakSeries().wl;}
+// Maior nível de arma dentro de um intervalo (para o painel do soldado)
+function fsWeaponMaxInRange(fromK,toK){
+  const ser=fsStreakSeries();let mx=0;
+  Object.keys(ser.days).forEach(function(k){if(k>=fromK&&k<=toK&&ser.days[k].wl>mx)mx=ser.days[k].wl;});
+  return mx;
+}
+var FS_WPN_NAMES=[[0,'Pistola'],[6,'.357'],[11,'Escopeta'],[16,'Fuzil'],[21,'Rifle .50'],[26,'RPG'],[31,'Tanque'],[36,'Caça'],[41,'Porta-aviões']];
+function fsWeaponName(l){var n='Pistola';FS_WPN_NAMES.forEach(function(x){if(l>=x[0])n=x[1];});return n+(l>=5&&l<=25&&l%5===0?' especial':'');}
+function fsWeaponBadge(l,gray){return '<img src="'+getStreakIcon(l)+'" alt="" style="width:26px;height:26px;object-fit:contain'+(gray?';filter:grayscale(1) brightness(.8)':'')+'">';}
+// Subida da arma: no momento em que a meta de hoje é batida
+function fsWeaponUpAnnounce(){
+  const tk=gdk(todayBrasilia());if(!fsIsV2(tk))return;
+  const ser=fsStreakSeries(),x=ser.days[tk];
+  if(!x||x.t!=='hit'||!(x.wl>x.wb))return;
+  if(localStorage.getItem('fs_wpn_up_ann')===tk)return;
+  localStorage.setItem('fs_wpn_up_ann',tk);
+  const nm=fsWeaponName(x.wl);
+  if(getStreakIcon(x.wl)!==getStreakIcon(x.wb))celebrateMedal('','Nova arma: '+nm,'nível '+x.wl+' de '+WEAPON_MAX,fsWeaponBadge(x.wl));
+  else showToast('Arma subiu: '+nm+' · nível '+x.wl+' · munição '+getStreakAmmo(x.wl)+'/5','bonus',fsWeaponBadge(x.wl).replace(/26px/g,'22px'));
+}
+// Avisos na primeira abertura: queda de arma, sequência quebrada (deus perdido) e escudo usado
+function fsBootAnnouncements(){
+  const tk=gdk(todayBrasilia()),ser=fsStreakSeries(),keys=Object.keys(ser.days).sort();
+  function pend(name,pred){const last=localStorage.getItem(name)||'';return keys.filter(function(k){return fsIsV2(k)&&k<tk&&k>last&&pred(ser.days[k]);});}
+  function dm(k){return k.slice(8)+'/'+k.slice(5,7);}
+  // escudos usados
+  const sh=pend('fs_shield_ann',function(x){return x.t==='shield';});
+  if(sh.length){localStorage.setItem('fs_shield_ann',sh[sh.length-1]);
+    showToast((sh.length>1?sh.length+' escudos usados':'Escudo usado em '+dm(sh[0]))+' · sequência mantida em '+ser.days[sh[sh.length-1]].run+' dias','bonus',fsShieldSvg(20,'#7cc4ff'));}
+  // deus perdido (sequência quebrou sem escudo)
+  const lo=pend('fs_god_loss_ann',function(x){return x.t==='miss'&&x.prev>=5;});
+  if(lo.length){const k=lo[lo.length-1],x=ser.days[k],tier=Math.floor(x.prev/5),sm=getStreakMilestone(tier);
+    localStorage.setItem('fs_god_loss_ann',k);
+    celebrateMedal('','Sequência quebrada',sm.label+' perdido · '+x.prev+' dias · '+dm(k),fsAchIcon(sm.isOlympus?'sol':sm.id,26,'off'));}
+  // arma rebaixada (4º dia ativo sem meta)
+  const dr=pend('fs_wpn_down_ann',function(x){return x.wdrop;});
+  if(dr.length){const k=dr[dr.length-1],x=ser.days[k];
+    localStorage.setItem('fs_wpn_down_ann',k);
+    celebrateMedal('','Arma rebaixada',fsWeaponName(x.wl)+' · nível '+x.wl+(dr.length>1?' · '+dr.length+' quedas':'')+' · '+WEAPON_DROP_DAYS+' dias sem meta',fsWeaponBadge(x.wl,true));}
+}
 
 // Which streak milestone tiers have been earned for a given streak count
 function earnedStreakTiers(streakDays){
@@ -2764,6 +2825,7 @@ function streakEngineRun(){
       try{celebrateMedal('',sm.label,'+'+sm.bonus+' pts no próximo dia ativo',fsAchIcon(iid,26));}catch(e){}
     }
   }
+  try{fsWeaponUpAnnounce();}catch(e){console.warn('arma',e);}
 }
 function syncStreakAndHistory(){streakEngineRun();}
 
@@ -2956,27 +3018,29 @@ function fsDailyCardHTML(doneTasks){
   return '<div class="fs-daily"><div class="fs-dc-top">'+top+(icons?'<div class="fs-dc-earned" title="Conquistadas hoje">'+icons+'</div>':'')+'</div>'+bar+chips+'</div>';
 }
 var FS_ARSENAL=[['pistola','Pistola',1],['r357','.357',6],['escopeta','Escopeta',11],['fuzil','Fuzil',16],['rifle50','Rifle .50',21],['rpg','RPG',26],['tanque','Tanque',31],['caca','Caça',36],['portaavioes','Porta-aviões',41]];
-function fsArsenalHTML(streak){
-  var s=Math.max(streak,1),ci=0;
+function fsArsenalHTML(lvl,wmiss){
+  var s=Math.max(lvl,1),ci=0;
   FS_ARSENAL.forEach(function(a,i){if(a[2]<=s)ci=i;});
   var cur=FS_ARSENAL[ci],nxt=FS_ARSENAL[ci+1]||null;
-  var special=streak>=5&&streak<=25&&streak%5===0;
-  var m=(Math.floor(streak/5)+1)*5,hasSpecial=m<=25&&(!nxt||m<nxt[2]);
+  var special=lvl>=5&&lvl<=25&&lvl%5===0;
+  var m=(Math.floor(lvl/5)+1)*5,hasSpecial=m<=25&&(!nxt||m<nxt[2]);
   var parts=[],targets=[];
-  if(hasSpecial){parts.push('especial no dia '+m);targets.push(m);}
-  if(nxt){parts.push(nxt[1]+' no dia '+nxt[2]);targets.push(nxt[2]);}
-  var daysTo=targets.length?Math.min.apply(null,targets)-streak:0;
-  var ammo=getStreakAmmo(streak),pips='';
+  if(hasSpecial){parts.push('especial no nível '+m);targets.push(m);}
+  if(nxt){parts.push(nxt[1]+' no nível '+nxt[2]);targets.push(nxt[2]);}
+  var daysTo=targets.length?Math.min.apply(null,targets)-lvl:0;
+  var ammo=getStreakAmmo(lvl),pips='';
   for(var i=0;i<5;i++)pips+='<span class="'+(i<ammo?'on':'')+'"></span>';
+  var dp='';for(var j=0;j<WEAPON_DROP_DAYS;j++)dp+='<span class="'+(j<wmiss?'bad':'')+'"></span>';
   var strip='<div class="fs-ars-strip">';
   FS_ARSENAL.forEach(function(a,i){
-    strip+='<div class="fs-ars-it'+(i===ci?' cur':'')+(i>ci?' lock':'')+'" title="'+a[1]+' · dia '+a[2]+'"><img src="'+STREAK_IMG[a[0]]+'" alt="'+a[1]+'"><span>'+a[2]+'</span></div>';
+    strip+='<div class="fs-ars-it'+(i===ci?' cur':'')+(i>ci?' lock':'')+'" title="'+a[1]+' · nível '+a[2]+'"><img src="'+STREAK_IMG[a[0]]+'" alt="'+a[1]+'"><span>'+a[2]+'</span></div>';
   });
   strip+='</div>';
-  return '<div class="fs-blk"><div class="fs-blk-h"><span>Arsenal</span><small>arma muda a cada 5 dias</small></div>'
-    +'<div class="fs-ars-cur"><img src="'+getStreakIcon(streak)+'" alt=""><div class="fs-ars-txt"><div class="fs-row"><b>'+cur[1]+(special?' especial':'')+'</b>'+(daysTo?'<span class="fs-mono" style="color:var(--orange)">'+daysTo+(daysTo===1?' dia':' dias')+'</span>':'')+'</div>'
+  var drop=lvl>0?'<div class="fs-wdrop"><span class="fs-wdrop-p">'+dp+'</span><small>'+(wmiss?wmiss+' de '+WEAPON_DROP_DAYS+' dias ativos sem meta · no '+WEAPON_DROP_DAYS+'º cai 1 nível':'sem risco de queda · '+WEAPON_DROP_DAYS+' dias ativos sem meta tiram 1 nível')+'</small></div>':'';
+  return '<div class="fs-blk"><div class="fs-blk-h"><span>Arsenal</span><small>nível '+lvl+' de '+WEAPON_MAX+' · +1 por dia de meta</small></div>'
+    +'<div class="fs-ars-cur"><img src="'+getStreakIcon(lvl)+'" alt=""><div class="fs-ars-txt"><div class="fs-row"><b>'+cur[1]+(special?' especial':'')+'</b>'+(daysTo?'<span class="fs-mono" style="color:var(--orange)">'+daysTo+(daysTo===1?' dia de meta':' dias de meta')+'</span>':'')+'</div>'
     +'<div class="fs-pips">'+pips+'<small>munição '+ammo+'/5</small></div>'
-    +(parts.length?'<small>'+parts.join(' · ')+'</small>':'<small>arsenal completo</small>')+'</div></div>'+strip+'</div>';
+    +(parts.length?'<small>'+parts.join(' · ')+'</small>':'<small>arsenal completo</small>')+'</div></div>'+drop+strip+'</div>';
 }
 function fsLadderHTML(){
   var p=loadPatente(),r=p.rank,today=todayBrasilia(),mon=fsMondayOf(today);
@@ -3061,12 +3125,14 @@ function fsStreakPanelHTML(){
   var iid=nsm.isOlympus?'sol':nsm.id,c=FS_ACH[iid][1];
   var inSeg=streak%5,left=nsm.days-streak;
   var open=localStorage.getItem('fs_streak_drawer')==='1';
-  var html='<button type="button" class="fs-sbar'+(open?' open':'')+'" style="--c:'+c+'" onclick="event.stopPropagation();fsToggleStreakDrawer()" aria-expanded="'+(open?'true':'false')+'">'
+  var tierOn=earnedStreakTiers(streak),aid=tierOn?fsStreakTierIcon(tierOn):null,gc=aid?FS_ACH[aid][1]:'';
+  var html='<button type="button" class="fs-sbar'+(open?' open':'')+(aid?' god-on':'')+'" style="--c:'+c+(aid?';--g:'+gc:'')+'" onclick="event.stopPropagation();fsToggleStreakDrawer()" aria-expanded="'+(open?'true':'false')+'"'+(aid?' title="Deus ativo: '+getStreakMilestone(tierOn).label+'"':'')+'>'
+    +(aid?'<span class="fs-god-act">'+fsAchIcon(aid,26)+'</span>':'')
     +fsAchRing(iid,34,inSeg/5*100,c)
     +'<span class="fs-sbar-mid"><span class="fs-row"><b>'+nsm.label+fsShieldsHTML(shields,streak)+'</b><span class="fs-mono" style="color:'+c+'">faltam '+left+(left===1?' dia':' dias')+' · +'+nsm.bonus+'</span></span>'+fsSegs(5,inSeg,c)+'</span>'
     +'<svg class="fs-chev" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="#c8c8d8" stroke-width="2" stroke-linecap="round"/></svg></button>';
   if(open){
-    html+='<div class="fs-drawer" style="--c:'+c+'">'+fsArsenalHTML(streak)+'<div class="fs-sep"></div>'+fsLadderHTML()+'<div class="fs-sep"></div>'+fsCalendarHTML(streak,nsm)+'</div>';
+    html+='<div class="fs-drawer" style="--c:'+c+'">'+fsArsenalHTML(ser.wl,ser.wmiss)+'<div class="fs-sep"></div>'+fsLadderHTML()+'<div class="fs-sep"></div>'+fsCalendarHTML(streak,nsm)+'</div>';
   }
   return html;
 }
@@ -3478,11 +3544,11 @@ function renderStreakCards(){
   const today=todayBrasilia();
   const todayState=loadStateFor(today);
   // Streak atual — always global, ignores period filter (mesma série do motor, com escudos)
-  const streak=calcCurrentStreak();
+  const _ser=fsStreakSeries(),streak=_ser.run;
   const streakEl=document.getElementById('streakDays');
   streakEl.textContent=streak;
   streakEl.classList.toggle('streak-alive',streak>=7);
-  applyStreakHud('streak',streak);
+  applyStreakHud('streak',_ser.wl); // arma = nível persistente (V2)
   
   // Patente por volume semanal (avaliada na segunda-feira)
   try{
@@ -4380,8 +4446,9 @@ function buildSoldierPanel(){
     if(s<=40)return{n:'Caça',t:'DOMÍNIO'};
     return{n:'Porta-aviões',t:'LENDA'};
   }
-  const W=wpnName(bestStreak);
-  const wpnImg=getStreakIcon(bestStreak);
+  const wpnLvl=view==='total'?fsWeaponMaxInRange('0000-00-00','9999-99-99'):fsWeaponMaxInRange(view+'-01-01',view+'-12-31');
+  const W=wpnName(wpnLvl);
+  const wpnImg=getStreakIcon(wpnLvl);
 
   // ── patente ribbon (sistema streak÷5) ────────────────
   const PR=[
@@ -4586,7 +4653,7 @@ function buildSoldierPanel(){
         +'<div style="background:'+bg1+';border:1px solid '+border+';border-radius:9px;padding:10px 14px;margin-bottom:8px;display:flex;align-items:center;gap:14px">'
           +'<img src="'+wpnImg+'" style="width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 0 8px '+ac+'66);flex-shrink:0">'
           +'<div style="flex:1">'
-            +'<div style="'+mn+';font-size:7px;color:'+ac2+';letter-spacing:1px;text-transform:uppercase;margin-bottom:2px">Armamento · Best Streak '+bestStreak+'d · '+viewLbl+'</div>'
+            +'<div style="'+mn+';font-size:7px;color:'+ac2+';letter-spacing:1px;text-transform:uppercase;margin-bottom:2px">Armamento · maior nível '+wpnLvl+' · '+viewLbl+'</div>'
             +'<div style="'+bn+';font-size:20px;letter-spacing:2.5px;color:'+ac+';'+glowDim+';line-height:1">'+W.n+'</div>'
             +'<div style="'+mn+';font-size:7px;color:#4a5470">'+W.t+'</div>'
           +'</div>'
@@ -8372,6 +8439,7 @@ setTimeout(async function(){
     streakEngineRun();
     window._silentMigration=false;
     try{updatePatenteWeekly(true);}catch(e){console.warn('patente v2',e);}
+    try{fsBootAnnouncements();}catch(e){console.warn('avisos v2',e);}
     state=loadStateFor(getViewDate());render();
   }catch(e){window._silentMigration=false;console.warn('recfix',e);}
 },0);
