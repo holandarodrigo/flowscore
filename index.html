@@ -1990,21 +1990,24 @@ function streakBonusFor(n,paidK){
 }
 // Recordes: escala alta a partir das regras V2
 function recordBonusTable(k){return fsIsV2(k)?{rec:500,ano:300,mes:150,sem:50}:{rec:200,ano:50,mes:20,sem:10};}
-// Escudo de streak: 1 a cada 10 dias de sequência, no máximo 2 guardados.
-// Um escudo segura um dia ativo abaixo de 100%: a sequência não cresce nem quebra naquele dia.
+// Escudo de streak: 1 a cada 10 dias válidos SEGUIDOS de meta (contagem reinicia a cada quebra), no máximo 2 guardados.
+// Cada quebra gasta 1 escudo: a sequência não cresce nem quebra naquele dia. Sem escudo, a sequência zera.
 const STREAK_SHIELD_EVERY=10,STREAK_SHIELD_MAX=2;
 // Um passo da sequência. ctx={run,shields,v2}. Retorna 'hit' | 'shield' | 'miss' | 'open' (hoje em andamento).
 function fsStreakStep(ctx,k,pct,isT){
-  if(!ctx.v2&&fsIsV2(k)){ctx.v2=true;ctx.shields=Math.min(STREAK_SHIELD_MAX,Math.floor(ctx.run/STREAK_SHIELD_EVERY));}
+  if(!ctx.v2&&fsIsV2(k)){ctx.v2=true;ctx.shields=Math.min(STREAK_SHIELD_MAX,Math.floor(ctx.run/STREAK_SHIELD_EVERY));ctx.since=ctx.run;}
   if(pct>=100){
-    ctx.run++;
-    if(ctx.v2&&ctx.run%STREAK_SHIELD_EVERY===0&&ctx.shields<STREAK_SHIELD_MAX)ctx.shields++;
+    ctx.run++;ctx.since=(ctx.since||0)+1;
+    if(ctx.v2&&ctx.since%STREAK_SHIELD_EVERY===0&&ctx.shields<STREAK_SHIELD_MAX)ctx.shields++;
     return 'hit';
   }
   if(isT)return 'open';
+  ctx.since=0;
   if(ctx.v2&&ctx.shields>0){ctx.shields--;return 'shield';}
   ctx.run=0;ctx.shields=0;return 'miss';
 }
+// Meta do dia só com pontos de trabalho (sem o bônus dos deuses) — usada pela arma
+function fsGodPtsOf(st,k){return (st&&st.streakBonusEarned||[]).reduce(function(a,t){return a+getStreakMilestone(t,k).bonus;},0);}
 
 // Streak milestones: a cada 5 dias com 100% nasce um deus (crédito no próximo dia ativo)
 // paidK (opcional) = dia em que o crédito é pago; define a tabela (antiga ou V2)
@@ -2603,7 +2606,7 @@ function showPatenteDetail(){
 // Sequência completa (com escudos), do primeiro dia do histórico até hoje.
 // days[k] = {t:'hit'|'shield'|'miss'|'open'|'off', run, prev, wl, wb, wmiss, wdrop}
 // ARMA (V2, a partir de 21/12/2026): nível 0–50 que persiste. Parte do streak do início de 21/12.
-// Sobe 1 por dia com meta batida; cai 1 a cada 4 dias ativos sem meta (contador zera na meta e após cada queda).
+// Sobe 1 por dia com meta batida só com pontos de trabalho (o bônus dos deuses não conta); cai 1 a cada 4 dias ativos sem meta (contador zera na meta e após cada queda).
 // Antes de 21/12 a arma era o próprio streak (regra antiga, só histórico).
 const WEAPON_MAX=50,WEAPON_DROP_DAYS=4;
 function fsStreakSeries(){
@@ -2626,8 +2629,11 @@ function fsStreakSeries(){
     if(!fsIsV2(k)){wl=ctx.run;wb=prev;}
     else{
       if(!wv2){wv2=true;wl=Math.min(WEAPON_MAX,prev);wb=wl;}
-      if(t==='hit'){wl=Math.min(WEAPON_MAX,wl+1);wmiss=0;}
-      else if(t!=='open'){wmiss++;if(wmiss>=WEAPON_DROP_DAYS){wl=Math.max(0,wl-1);wmiss=0;wdrop=true;drops.push(k);}}
+      const dst=isT?tState:loadStateFor(new Date(d));
+      const dpts=isT?totalPtsFor(tState):((h[k]&&h[k].pts)||0);
+      const work=Math.round((dpts-fsGodPtsOf(dst,k))/DAILY_GOAL*100)>=100;
+      if(work){wl=Math.min(WEAPON_MAX,wl+1);wmiss=0;}
+      else if(!isT){wmiss++;if(wmiss>=WEAPON_DROP_DAYS){wl=Math.max(0,wl-1);wmiss=0;wdrop=true;drops.push(k);}}
     }
     days[k]={t:t,run:ctx.run,prev:prev,wl:wl,wb:wb,wmiss:wmiss,wdrop:wdrop};
   }
@@ -2664,7 +2670,7 @@ function fsWeaponBadge(l,gray){return '<img src="'+getStreakIcon(l)+'" alt="" st
 function fsWeaponUpAnnounce(){
   const tk=gdk(todayBrasilia());if(!fsIsV2(tk))return;
   const ser=fsStreakSeries(),x=ser.days[tk];
-  if(!x||x.t!=='hit'||!(x.wl>x.wb))return;
+  if(!x||!(x.wl>x.wb))return;
   if(localStorage.getItem('fs_wpn_up_ann')===tk)return;
   localStorage.setItem('fs_wpn_up_ann',tk);
   const nm=fsWeaponName(x.wl);
