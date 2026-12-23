@@ -3611,7 +3611,7 @@ function fdDayCats(k){
   function lv(f,tab,cat){var l=Number((e&&e[f])||st[f]||0);if(l>0&&tab[l])o.cats[cat]=(o.cats[cat]||0)+tab[l];}
   lv('missaoLevel',MISSAO_PTS,'cotidiano');lv('resolverInLevel',RESOLVER_IN_PTS,'cotidiano');
   lv('resolverOutLevel',RESOLVER_OUT_PTS,'cotidiano');lv('treinoLevel',TREINO_PTS,'corpo');
-  o.task=taskMilestonePts(st);o.god=fsGodPtsOf(st,k);o.rec=st.recordPts||0;
+  o.task=taskMilestonePts(st);o.god=(st.streakBonusEarned||[]).reduce(function(a,t){return a+getStreakMilestone(t,k).bonus;},0);o.rec=st.recordPts||0;
   o.sprint=(Array.isArray(st.sprints)?st.sprints.length:0)*5;
   C.st[k]=o;return o;
 }
@@ -3773,6 +3773,16 @@ function fdMA(series,N){
     res.push(win.reduce(function(a,v){return a+v;},0)/win.length);
   });
   return res;
+}
+// Teste da regra das médias (rodar no console: fdSelfTest()). 13 semanas com 1 de férias:
+// a MM12 da última semana soma as 12 válidas e divide por 12; a semana com 0 ponto entra como 0.
+function fdSelfTest(){
+  var pts=[2600,2400,0,2800,3000,null,2500,2700,2200,2900,3100,2000,2650],ser=pts.map(function(v){return {pts:v||0,vac:v===null,cur:false};});
+  var mm12=fdMA(ser,12),mm4=fdMA(ser,4),valid=pts.filter(function(v){return v!==null;});
+  var exp12=valid.reduce(function(a,v){return a+v;},0)/12,exp4=valid.slice(-4).reduce(function(a,v){return a+v;},0)/4;
+  var ok=Math.abs(mm12[12]-exp12)<1e-9&&Math.abs(mm4[12]-exp4)<1e-9&&mm12[5]===null&&mm4[6]===(3000+2800+0+2500)/4;
+  console.log('fdSelfTest',ok?'OK':'FALHOU',{mm12:mm12[12],exp12:exp12,mm4:mm4[12],exp4:exp4});
+  return ok;
 }
 function fdBucketLabel(b,g){
   if(g==='D')return FD_DW[b.s.getDay()]+' '+fdDM(b.s);
