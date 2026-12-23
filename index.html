@@ -8488,9 +8488,9 @@ function selecionarBusca(key){
 // ═══════════════════════════════════════════════
 // Correção única: recalcula o bônus de recorde de todos os dias com a regra revisada
 // (recorde vale se o dia superou os dias ANTERIORES; perde se o próprio dia caiu).
-function recordBonusReconcileAll(flag,fromK){
+function recordBonusReconcileAll(flag,fromK,force){
   flag=flag||'fs_recfix_v2';
-  if(localStorage.getItem(flag))return 0;
+  if(!force&&localStorage.getItem(flag))return 0;
   const H=loadHistory(),keys=Object.keys(H).sort();
   const sc=k=>{const v=H[k];return v?(v.recordScore!=null?v.recordScore:v.pts)||0:0;};
   let changed=0;
@@ -8518,7 +8518,7 @@ function recordBonusReconcileAll(flag,fromK){
       saveStateFor(d,s2);persistHistory(d,s2);changed++;
     }
   });
-  localStorage.setItem(flag,'1');
+  if(!force)localStorage.setItem(flag,'1');
   return changed;
 }
 // Cópia de segurança local (IndexedDB, fora da sincronização) antes do primeiro recálculo do motor
@@ -8547,8 +8547,10 @@ setTimeout(async function(){
   if(localStorage.getItem('fs_engine_v1')==='skip')return;
   try{
     window._silentMigration=true;
-    const n=recordBonusReconcileAll();
-    recordBonusReconcileAll('fs_recfix_v3',FS_RULES_V2); // recordes V2 nos dias a partir de 21/12
+    // Recorde: refeito em TODA abertura pela regra (só tarefas + medalhas do dia; vale se superou
+    // todos os dias anteriores do período e a média do período anterior). Corrige bônus antigos ou
+    // trazidos da nuvem que não seguem a regra.
+    const n=recordBonusReconcileAll(null,null,true);
     streakEngineRun();
     window._silentMigration=false;
     try{updatePatenteWeekly(true);}catch(e){console.warn('patente v2',e);}
