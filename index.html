@@ -3595,8 +3595,8 @@ var FD_KEY='fs_dash_v2';
 var FD_MN=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 var FD_MNL=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 var FD_DW=['dom','seg','ter','qua','qui','sex','sáb'];
-var FD_MA={D:[5,21],S:[4,12],M:[3,12],A:null};
-var FD_GOAL={D:500,S:PATENTE_PROMO_PTS,M:null,A:null};
+var FD_MA={D:[5,21],S:[4,12],M:[3,12],T:null,A:null};
+var FD_GOAL={D:500,S:PATENTE_PROMO_PTS,M:null,T:null,A:null};
 var FD_GODS=[['s5','Hermes'],['s10','Ares'],['s15','Apolo'],['s20','Poseidon'],['s25','Zeus'],['sol','Olympus']];
 var FD_DMED=['meta','m3','m5','m8','m12','m15'];
 var FD_RECS=['sem','mes','ano','rec'];
@@ -3609,7 +3609,7 @@ var fdCache=null;
 function fdLoad(){
   try{var s=JSON.parse(localStorage.getItem(FD_KEY)||'null');if(s){['per','anchor','gran','cmp','cmpMode','ref','refStart','catMode','catHi','open','zoom'].forEach(function(k){if(s[k]!==undefined)fd[k]=s[k];});}}catch(e){}
   if(FD_PERS.indexOf(fd.per)<0)fd.per='year';
-  if(['D','S','M','A'].indexOf(fd.gran)<0)fd.gran='S';
+  if(['D','S','M','T','A'].indexOf(fd.gran)<0)fd.gran='S';
   fd.open=fd.open||{};fd.zoom=fd.zoom||{};
 }
 function fdSave(){
@@ -3722,8 +3722,8 @@ function fdEvSum(a,b){
 function fdBounds(per,anchor){
   var today=todayBrasilia(),S=fdStart(),a=anchor?fdD(anchor):today,s,e,title;
   if(a>today)a=today;
-  if(fdRollN(per)){var n=fdRollN(per);e=a;s=fdAdd(e,-(n-1));
-    title=anchor&&gdk(a)!==gdk(today)?fdDM(s)+' a '+fdDM(e):'Últimos '+n+' dias';}
+  if(fdRollN(per)){var n=fdRollN(per),yd=fdAdd(today,-1);e=anchor?fdD(anchor):yd;if(e>yd)e=yd;s=fdAdd(e,-(n-1));
+    title=gdk(e)!==gdk(yd)?fdDM(s)+' a '+fdDM(e):'Últimos '+n+' dias';}
   else if(per==='month'){s=new Date(a.getFullYear(),a.getMonth(),1);e=new Date(a.getFullYear(),a.getMonth()+1,0);
     title=FD_MNL[s.getMonth()].charAt(0).toUpperCase()+FD_MNL[s.getMonth()].slice(1)+' '+s.getFullYear();}
   else if(per==='week'){s=fsMondayOf(a);e=fdAdd(s,6);title='Semana de '+fdDM(s);}
@@ -3737,7 +3737,9 @@ function fdBounds(per,anchor){
 }
 function fdShift(dir){
   var b=fdBounds(fd.per,fd.anchor),a;
-  if(fdRollN(fd.per))a=fdAdd(b.e,dir*fdRollN(fd.per));
+  if(fdRollN(fd.per)){var yd=fdAdd(todayBrasilia(),-1);a=fdAdd(b.e,dir*fdRollN(fd.per));
+    if(dir>0&&b.e>=yd)return;if(dir<0&&b.s<=fdStart())return;
+    fd.anchor=a>=yd?null:gdk(a);fd.sel=null;fd.hold=null;fdSave();renderDashboard();return;}
   else if(fd.per==='week')a=fdAdd(b.s,7*dir);
   else if(fd.per==='sem')a=new Date(b.s.getFullYear(),b.s.getMonth()+6*dir,1);
   else if(fd.per==='month')a=new Date(b.s.getFullYear(),b.s.getMonth()+dir,1);
@@ -3844,7 +3846,29 @@ function fdSelfTest(){
   console.log('fdSelfTest',ok?'OK':'FALHOU',{mm12:mm12[12],exp12:exp12,mm4:mm4[12],exp4:exp4});
   return ok;
 }
+// agrupamentos do gráfico em cada período "Últimos"
+var FD_ROLL_G={'7d':['D'],'30d':['D','S'],'90d':['D','S','M'],'180d':['D','S','M','T'],'365d':['D','S','M','T']};
+function fdGranOpts(){var r=FD_ROLL_G[fd.per];return r?r:['D','S','M','A'];}
+// quantos blocos corridos cabem no período (30d = 4 semanas, 90d = 13 semanas ou 3 meses, 365d = 12 meses ou 4 tri)
+function fdRollCount(n,g){return g==='S'?Math.round(n/7):g==='M'?Math.round(n/30.4):g==='T'?Math.round(n/91.3):n;}
+// mesmo dia k meses antes, preso ao fim do mês (31/3 menos 1 mês = 28 ou 29/2)
+function fdMonthsBack(e,k){var y=e.getFullYear(),m=e.getMonth()-k,d=e.getDate();var last=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(d,last));}
+// série de blocos corridos que terminam em 'end' (ontem ou o fim do período escolhido): semanas de 7 dias, meses e trimestres do mesmo dia do mês
+function fdRollSeries(g,end){
+  var C=fdC(),key='roll'+g+gdk(end);if(C[key])return C[key];
+  var S=fdStart(),out=[],e=new Date(end),i=0;
+  while(e>=S&&i<2000){
+    var s=g==='S'?fdAdd(e,-6):fdAdd(fdMonthsBack(end,(i+1)*(g==='T'?3:1)),1);
+    var b={key:gdk(s),s:s,e:new Date(e),pts:0,act:0,nom:0,vac:false,cur:false,roll:true};
+    for(var d=new Date(s);d<=e;d=fdAdd(d,1)){var x=C.days[gdk(d)];if(!x)continue;b.nom++;if(!x.off){b.act++;b.pts+=x.pts;}}
+    if(b.nom>0)out.unshift(b);
+    e=fdAdd(s,-1);i++;
+  }
+  out.forEach(function(b){b.vac=b.act===0;});
+  C[key]=out;return out;
+}
 function fdBucketLabel(b,g){
+  if(b.roll)return (g==='S'?'semana ':g==='M'?'mês ':'trimestre ')+fdDM(b.s)+' a '+fdDM(b.e);
   if(g==='D')return FD_DW[b.s.getDay()]+' '+fdDM(b.s);
   if(g==='S')return 'semana de '+fdDM(b.s);
   if(g==='M')return FD_MN[b.s.getMonth()]+' '+b.s.getFullYear();
@@ -3873,7 +3897,7 @@ function fdPeriodBar(b,ref){
   var st=fdStats(b.clipS,b.e);
   var sub=(b.clipS<=b.e?fdDM(b.clipS)+' a '+fdDM(b.e)+' · ':'')+st.act+' dias ativos'+(st.off?' · '+st.off+' folga'+(st.off>1?'s':''):'');
   var nav=fd.per!=='all';
-  var canNext=nav&&b.e<todayBrasilia(),canPrev=nav&&b.s>fdStart();
+  var canNext=nav&&b.e<(fdRollN(fd.per)?fdAdd(todayBrasilia(),-1):todayBrasilia()),canPrev=nav&&b.s>fdStart();
   var chipRow=function(lbl,items){return '<div class="fd-prow"><span>'+lbl+'</span><div role="group" aria-label="'+lbl+'">'+items.map(function(x){var on=x[0]===fd.per;return '<button class="'+(on?'on':'')+'" aria-pressed="'+on+'" onclick="fdSetPer(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div></div>';};
   var h='<div class="fd-pbar">'+chipRow('últimos',FD_ROLL)+chipRow('calendário',FD_CAL)
     +'<div class="fd-pnav">'+(nav?'<button class="fd-circ" onclick="fdShift(-1)" aria-label="Período anterior"'+(canPrev?'':' disabled')+'>‹</button>':'<span></span>')
@@ -4001,13 +4025,15 @@ var fdChartData=null;
 function fdSetGran(g){fd.gran=g;fd.sel=null;fd.hold=null;fdSave();renderDashboard();}
 function fdSetCmpMode(m){fd.cmpMode=m;fdSave();renderDashboard();}
 function fdChartCard(b,ref){
-  var head='<div class="fd-h"><h3>Pontos</h3>'+fdSeg([['D','D'],['S','S'],['M','M'],['A','A']],fd.gran,'fdSetGran','Agrupamento',true)+'</div>';
+  var go=fdGranOpts();if(go.indexOf(fd.gran)<0)fd.gran=go[0];
+  var head='<div class="fd-h"><h3>Pontos</h3>'+(go.length>1?fdSeg(go.map(function(x){return [x,x==='T'?'Tri':x];}),fd.gran,'fdSetGran','Agrupamento',true):'')+'</div>';
   var sw=fd.per==='all'?'':'<button class="fd-sw'+(fd.cmp?' on':'')+'" role="switch" aria-checked="'+fd.cmp+'" onclick="fdToggleCmp()"><i></i>Comparar</button>';
   if(fd.cmp&&ref)return fdCmpCard(b,ref,head,sw);
-  var g=fd.gran,ser=fdSeries(g),ma=FD_MA[g],goal=FD_GOAL[g];
+  var rn=fdRollN(fd.per),g=fd.gran,ser=rn&&g!=='D'?fdRollSeries(g,b.e):fdSeries(g),ma=FD_MA[g],goal=FD_GOAL[g];
   var mA=ma?fdMA(ser,ma[0]):null,mB=ma?fdMA(ser,ma[1]):null;
   var a=gdk(b.clipS),z=gdk(b.e),idx=[];
-  ser.forEach(function(x,i){if(gdk(x.e)>=a&&gdk(x.s)<=z)idx.push(i);});
+  if(rn&&g!=='D'){var K=fdRollCount(rn,g);for(var ii=Math.max(0,ser.length-K);ii<ser.length;ii++)idx.push(ii);}
+  else ser.forEach(function(x,i){if(gdk(x.e)>=a&&gdk(x.s)<=z)idx.push(i);});
   var bars=idx.map(function(i){var x=ser[i];return {b:x,v:x.pts,ma:mA?mA[i]:null,mb:mB?mB[i]:null};});
   var avg=null;if(!ma){var vv=bars.filter(function(x){return !x.b.vac&&!x.b.cur;});avg=vv.length?vv.reduce(function(s,x){return s+x.v;},0)/vv.length:null;}
   fdChartData={bars:bars,goal:goal,g:g,avg:avg,ma:ma};
@@ -4016,7 +4042,7 @@ function fdChartCard(b,ref){
   return '<section class="fd-card">'+head+'<div class="fd-row2">'+leg+sw+'</div>'
     +(bars.length?'<div class="fd-chart" id="fdChart"><div class="fd-axis" id="fdAxis"></div><div class="fd-scroll" id="fdScroll"><div id="fdPlot"></div></div></div><div class="fd-tip" id="fdTip"></div>'
       :'<div class="fd-note" style="padding:20px 0">Sem dados no período.</div>')
-    +'<div class="fd-note">Toque mostra a pontuação; segurar cria a linha; pinça muda o zoom.'+(g==='S'?' Semana inteira de folga fica fora das médias.':'')+'</div></section>';
+    +'<div class="fd-note">Toque mostra a pontuação; segurar cria a linha; pinça muda o zoom.'+(g==='S'?' Semana inteira de folga fica fora das médias.':'')+(rn?' Hoje fica de fora até o dia fechar'+(g!=='D'?'; os blocos terminam ontem.':'.'):'')+'</div></section>';
 }
 function fdChartMount(){
   if(fd.cmp||!fdChartData||!document.getElementById('fdPlot'))return;
@@ -4090,7 +4116,7 @@ function fdDrawChart(first){
   D.bars.forEach(function(x,i){
     var d=x.b.s,lab='',mk=false;
     if(D.g==='D'){if(i===0||d.getDate()===1||(i>0&&D.bars[i-1].b.s.getMonth()!==d.getMonth())){lab=FD_MN[d.getMonth()];mk=true;}else if(i-last>=step&&slot*step>=28)lab=String(d.getDate());}
-    else if(D.g==='S'){if(i-last>=step)lab=fdDM(d);}
+    else if(D.g==='S'||x.b.roll){if(i-last>=step)lab=fdDM(x.b.roll&&D.g!=='S'?x.b.e:d);}
     else if(D.g==='M'){if(i-last>=step)lab=FD_MN[d.getMonth()]+(d.getMonth()===0||i===0?' '+String(d.getFullYear()).slice(2):'');}
     else lab=String(d.getFullYear());
     if(!lab)return;
@@ -4142,13 +4168,14 @@ function fdCmpCard(b,ref,head,sw){
       +'<div class="fd-note">Pontos somados dia a dia. A área verde é a vantagem de '+lc+'; fica vermelha quando '+lr+' está na frente.</div>';
   }else{
     // diferença por agrupamento (D = dia, S = blocos de 7 dias, M = blocos de 30 dias)
-    var bs=fd.gran==='S'?7:fd.gran==='M'||fd.gran==='A'?30:1,df=[];
-    for(var k=0;k<n;k+=bs){var x=0;for(var q=k;q<Math.min(n,k+bs);q++)x+=cur[q]-old[q];df.push(x);}
+    var bs=fd.gran==='S'?7:fd.gran==='T'?91:fd.gran==='M'||fd.gran==='A'?30:1,df=[];
+    if(fdRollN(fd.per)){for(var k2=n;k2>0;k2-=bs){var x2=0;for(var q2=Math.max(0,k2-bs);q2<k2;q2++)x2+=cur[q2]-old[q2];df.unshift(x2);}}
+    else for(var k=0;k<n;k+=bs){var x=0;for(var q=k;q<Math.min(n,k+bs);q++)x+=cur[q]-old[q];df.push(x);}
     var m=Math.max.apply(null,df.map(Math.abs).concat([1]))*1.15,mid=H/2,sl=W/df.length,won=df.filter(function(v){return v>0;}).length;
     var s2='<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'" preserveAspectRatio="none" style="display:block"><line x1="0" x2="'+W+'" y1="'+mid+'" y2="'+mid+'" stroke="var(--border2)" vector-effect="non-scaling-stroke"/>';
     df.forEach(function(v,i){var hh=Math.abs(v)/m*mid;s2+='<rect x="'+(i*sl+sl*.15)+'" y="'+(v>0?mid-hh:mid)+'" width="'+(sl*.7)+'" height="'+hh+'" fill="'+(v>0?'#4ade80':'#f87171')+'"/>';});
     s2+='</svg>';
-    var unit=bs===1?'dias':bs===7?'semanas':'blocos de 30 dias';
+    var unit=bs===1?'dias':bs===7?'semanas':bs===91?'trimestres':'blocos de 30 dias';
     body='<div class="fd-chart"><div class="fd-axis" style="height:'+H+'px"><span style="top:-6px;color:var(--green)">+'+fdK(m/1.15)+'</span><span style="top:'+(mid-6)+'px">0</span><span style="top:'+(H-8)+'px;color:var(--red)">−'+fdK(m/1.15)+'</span></div><div style="flex:1;min-width:0">'+s2+'</div></div>'
       +'<div class="fd-note" style="color:var(--text3)">'+lc.charAt(0).toUpperCase()+lc.slice(1)+' ganhou em '+won+' de '+df.length+' '+unit+'.</div>'
       +'<div class="fd-note">Verde: '+lc+' fez mais que o mesmo trecho de '+lr+'. Vermelho: fez menos.</div>';
