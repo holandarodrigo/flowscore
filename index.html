@@ -842,7 +842,11 @@ if (_auth) _auth.onAuthStateChanged(async user => {
 .fd-seg button{flex:1;border:none;background:none;color:var(--text3);font:600 13px 'Space Grotesk',sans-serif;padding:7px 4px;border-radius:7px;cursor:pointer;white-space:nowrap}
 .fd-seg button.on{background:var(--accent);color:#fff;box-shadow:0 2px 10px var(--accent-glow)}
 .fd-seg.sm{border-radius:8px}.fd-seg.sm button{font-size:12px;padding:4px 10px;flex:none;border-radius:6px}
-.fd-pbar{position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0 10px;margin-top:-8px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
+.fd-pbar{position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0 10px;margin-top:-8px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.fd-prow{display:flex;align-items:center;gap:6px}.fd-prow>span{width:62px;flex:none;font-size:10.5px;color:var(--text-dim)}
+.fd-prow>div{flex:1;display:flex;gap:4px;min-width:0}
+.fd-prow button{flex:1;height:26px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text3);font:600 12px 'Space Grotesk',sans-serif;padding:0 2px;white-space:nowrap;cursor:pointer}
+.fd-prow button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .fd-pnav{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .fd-circ{width:32px;height:32px;border-radius:50%;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);font-size:18px;line-height:1;cursor:pointer;flex:none}
 .fd-circ:disabled{opacity:.3;cursor:default}
@@ -3596,12 +3600,15 @@ var FD_GOAL={D:500,S:PATENTE_PROMO_PTS,M:null,A:null};
 var FD_GODS=[['s5','Hermes'],['s10','Ares'],['s15','Apolo'],['s20','Poseidon'],['s25','Zeus'],['sol','Olympus']];
 var FD_DMED=['meta','m3','m5','m8','m12','m15'];
 var FD_RECS=['sem','mes','ano','rec'];
+var FD_ROLL=[['7d','7d'],['30d','30d'],['90d','90d'],['180d','180d'],['365d','365d']],FD_CAL=[['week','Sem.'],['month','Mês'],['qtr','Tri'],['sem','Semes.'],['year','Ano'],['all','Tudo']];
+var FD_PERS=FD_ROLL.concat(FD_CAL).map(function(x){return x[0];});
+function fdRollN(p){return /^\d+d$/.test(p)?parseInt(p,10):0;}
 var fd={per:'year',anchor:null,gran:'S',cmp:false,cmpMode:'acc',ref:'prev',refStart:null,catMode:'bars',catHi:null,open:{},zoom:{},sel:null,hold:null};
 var fdCache=null;
 
 function fdLoad(){
   try{var s=JSON.parse(localStorage.getItem(FD_KEY)||'null');if(s){['per','anchor','gran','cmp','cmpMode','ref','refStart','catMode','catHi','open','zoom'].forEach(function(k){if(s[k]!==undefined)fd[k]=s[k];});}}catch(e){}
-  if(['7d','30d','month','qtr','year','all'].indexOf(fd.per)<0)fd.per='year';
+  if(FD_PERS.indexOf(fd.per)<0)fd.per='year';
   if(['D','S','M','A'].indexOf(fd.gran)<0)fd.gran='S';
   fd.open=fd.open||{};fd.zoom=fd.zoom||{};
 }
@@ -3715,10 +3722,12 @@ function fdEvSum(a,b){
 function fdBounds(per,anchor){
   var today=todayBrasilia(),S=fdStart(),a=anchor?fdD(anchor):today,s,e,title;
   if(a>today)a=today;
-  if(per==='7d'||per==='30d'){var n=per==='7d'?7:30;e=a;s=fdAdd(e,-(n-1));
+  if(fdRollN(per)){var n=fdRollN(per);e=a;s=fdAdd(e,-(n-1));
     title=anchor&&gdk(a)!==gdk(today)?fdDM(s)+' a '+fdDM(e):'Últimos '+n+' dias';}
   else if(per==='month'){s=new Date(a.getFullYear(),a.getMonth(),1);e=new Date(a.getFullYear(),a.getMonth()+1,0);
     title=FD_MNL[s.getMonth()].charAt(0).toUpperCase()+FD_MNL[s.getMonth()].slice(1)+' '+s.getFullYear();}
+  else if(per==='week'){s=fsMondayOf(a);e=fdAdd(s,6);title='Semana de '+fdDM(s);}
+  else if(per==='sem'){var hs=a.getMonth()<6?0:1;s=new Date(a.getFullYear(),hs*6,1);e=new Date(a.getFullYear(),hs*6+6,0);title=(hs+1)+'º semestre '+a.getFullYear();}
   else if(per==='qtr'){var q=Math.floor(a.getMonth()/3);s=new Date(a.getFullYear(),q*3,1);e=new Date(a.getFullYear(),q*3+3,0);title=(q+1)+'º trimestre '+a.getFullYear();}
   else if(per==='year'){s=new Date(a.getFullYear(),0,1);e=new Date(a.getFullYear(),11,31);title=String(a.getFullYear());}
   else{s=new Date(S);e=new Date(today);title='Tudo';}
@@ -3728,7 +3737,9 @@ function fdBounds(per,anchor){
 }
 function fdShift(dir){
   var b=fdBounds(fd.per,fd.anchor),a;
-  if(fd.per==='7d'||fd.per==='30d')a=fdAdd(b.e,dir*(fd.per==='7d'?7:30));
+  if(fdRollN(fd.per))a=fdAdd(b.e,dir*fdRollN(fd.per));
+  else if(fd.per==='week')a=fdAdd(b.s,7*dir);
+  else if(fd.per==='sem')a=new Date(b.s.getFullYear(),b.s.getMonth()+6*dir,1);
   else if(fd.per==='month')a=new Date(b.s.getFullYear(),b.s.getMonth()+dir,1);
   else if(fd.per==='qtr')a=new Date(b.s.getFullYear(),b.s.getMonth()+3*dir,1);
   else if(fd.per==='year')a=new Date(b.s.getFullYear()+dir,0,1);
@@ -3740,24 +3751,29 @@ function fdShift(dir){
 }
 function fdSetPer(p){
   fd.per=p;fd.anchor=null;fd.sel=null;fd.hold=null;
-  fd.gran={'7d':'D','30d':'D',month:'D',qtr:'S',year:'S',all:'M'}[p];
+  fd.gran=fdRollN(p)?(fdRollN(p)<=90?'D':'S'):{week:'D',month:'D',qtr:'S',sem:'S',year:'S',all:'M'}[p];
   if(p==='all')fd.cmp=false;
   if(fd.ref==='pick')fd.ref='prev';
+  fd.refStart=null;
   fdSave();renderDashboard();
 }
 // período de comparação: mesmo número de dias, alinhado pelo início
 function fdRefBounds(b){
   var len=fdDiff(b.s,b.e),s;
-  if(fd.ref==='pick'&&fd.refStart)s=fdD(fd.refStart);
+  if(fd.ref==='pick'&&fd.refStart){s=fdD(fd.refStart);if(b.per==='week')s=fsMondayOf(s);}
   else if(fd.ref==='yoy')s=new Date(b.s.getFullYear()-1,b.s.getMonth(),b.s.getDate());
   else if(b.per==='month')s=new Date(b.s.getFullYear(),b.s.getMonth()-1,1);
   else if(b.per==='qtr')s=new Date(b.s.getFullYear(),b.s.getMonth()-3,1);
+  else if(b.per==='sem')s=new Date(b.s.getFullYear(),b.s.getMonth()-6,1);
+  else if(b.per==='week')s=fdAdd(b.s,-7);
   else if(b.per==='year')s=new Date(b.s.getFullYear()-1,0,1);
   else s=fdAdd(b.s,-(len+1));
   var e=fdAdd(s,len);
   return {s:s,e:e,label:fdRefLabel(b,s,e)};
 }
 function fdRefLabel(b,s,e){
+  if(b.per==='week')return 'semana de '+fdDM(s);
+  if(b.per==='sem'&&s.getDate()===1&&s.getMonth()%6===0)return (s.getMonth()<6?1:2)+'º semestre'+(s.getFullYear()!==b.s.getFullYear()?' '+s.getFullYear():'');
   if(b.per==='qtr'&&s.getDate()===1&&s.getMonth()%3===0)return (Math.floor(s.getMonth()/3)+1)+'º tri'+(s.getFullYear()!==b.s.getFullYear()?' '+s.getFullYear():'');
   if(b.per==='month'&&s.getDate()===1)return FD_MNL[s.getMonth()]+(s.getFullYear()!==b.s.getFullYear()?' '+s.getFullYear():'');
   if(b.per==='year'&&s.getMonth()===0&&s.getDate()===1)return String(s.getFullYear());
@@ -3766,6 +3782,8 @@ function fdRefLabel(b,s,e){
 function fdCurLabel(b){
   if(b.per==='month')return FD_MNL[b.s.getMonth()];
   if(b.per==='qtr')return (Math.floor(b.s.getMonth()/3)+1)+'º tri';
+  if(b.per==='sem')return (b.s.getMonth()<6?1:2)+'º semestre';
+  if(b.per==='week')return 'semana de '+fdDM(b.s);
   if(b.per==='year')return String(b.s.getFullYear());
   return fdDM(b.s)+' a '+fdDM(b.e);
 }
@@ -3856,7 +3874,8 @@ function fdPeriodBar(b,ref){
   var sub=(b.clipS<=b.e?fdDM(b.clipS)+' a '+fdDM(b.e)+' · ':'')+st.act+' dias ativos'+(st.off?' · '+st.off+' folga'+(st.off>1?'s':''):'');
   var nav=fd.per!=='all';
   var canNext=nav&&b.e<todayBrasilia(),canPrev=nav&&b.s>fdStart();
-  var h='<div class="fd-pbar">'+fdSeg([['7d','7 dias'],['30d','30 dias'],['month','Mês'],['qtr','Tri'],['year','Ano'],['all','Tudo']],fd.per,'fdSetPer','Período')
+  var chipRow=function(lbl,items){return '<div class="fd-prow"><span>'+lbl+'</span><div role="group" aria-label="'+lbl+'">'+items.map(function(x){var on=x[0]===fd.per;return '<button class="'+(on?'on':'')+'" aria-pressed="'+on+'" onclick="fdSetPer(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div></div>';};
+  var h='<div class="fd-pbar">'+chipRow('últimos',FD_ROLL)+chipRow('calendário',FD_CAL)
     +'<div class="fd-pnav">'+(nav?'<button class="fd-circ" onclick="fdShift(-1)" aria-label="Período anterior"'+(canPrev?'':' disabled')+'>‹</button>':'<span></span>')
     +'<div class="fd-ptitle"><b>'+(fd.cmp&&ref?'<span class="fd-dim">'+ref.label.charAt(0).toUpperCase()+ref.label.slice(1)+' × </span>':'')+b.title+'</b><span>'+sub+'</span></div>'
     +(nav?'<button class="fd-circ" onclick="fdShift(1)" aria-label="Próximo período"'+(canNext?'':' disabled')+'>›</button>':'<span></span>')+'</div></div>';
@@ -3864,7 +3883,7 @@ function fdPeriodBar(b,ref){
   return h;
 }
 function fdRefSheet(b,ref){
-  var opts=[['prev',b.per==='month'?'Mês anterior':b.per==='qtr'?'Trimestre anterior':b.per==='year'?'Ano anterior':'Dias anteriores'],['yoy','Mesmo período do ano passado'],['pick','Escolher o início']];
+  var opts=[['prev',b.per==='month'?'Mês anterior':b.per==='qtr'?'Trimestre anterior':b.per==='sem'?'Semestre anterior':b.per==='week'?'Semana anterior':b.per==='year'?'Ano anterior':'Dias anteriores'],['yoy','Mesmo período do ano passado'],['pick','Escolher o início']];
   var pick='';
   if(fd.ref==='pick'){
     if(b.per==='month'){var ms=[],d=new Date(fdStart().getFullYear(),fdStart().getMonth(),1);
@@ -3873,6 +3892,9 @@ function fdRefSheet(b,ref){
     else if(b.per==='qtr'){var qs=[],dq=new Date(fdStart().getFullYear(),Math.floor(fdStart().getMonth()/3)*3,1);
       while(dq<=todayBrasilia()){qs.push(gdk(dq));dq=new Date(dq.getFullYear(),dq.getMonth()+3,1);}
       pick='<select class="fd-in" onchange="fdSetRefStart(this.value)" aria-label="Trimestre para comparar">'+qs.reverse().map(function(k){var x=fdD(k);return '<option value="'+k+'"'+(gdk(ref.s)===k?' selected':'')+'>'+(Math.floor(x.getMonth()/3)+1)+'º trimestre '+x.getFullYear()+'</option>';}).join('')+'</select>';}
+    else if(b.per==='sem'){var ss=[],dh=new Date(fdStart().getFullYear(),fdStart().getMonth()<6?0:6,1);
+      while(dh<=todayBrasilia()){ss.push(gdk(dh));dh=new Date(dh.getFullYear(),dh.getMonth()+6,1);}
+      pick='<select class="fd-in" onchange="fdSetRefStart(this.value)" aria-label="Semestre para comparar">'+ss.reverse().map(function(k){var x=fdD(k);return '<option value="'+k+'"'+(gdk(ref.s)===k?' selected':'')+'>'+(x.getMonth()<6?1:2)+'º semestre '+x.getFullYear()+'</option>';}).join('')+'</select>';}
     else if(b.per==='year'){var ys=[];for(var y=todayBrasilia().getFullYear();y>=fdStart().getFullYear()-1;y--)ys.push(y);
       pick='<select class="fd-in" onchange="fdSetRefStart(this.value)" aria-label="Ano para comparar">'+ys.map(function(y){var k=y+'-01-01';return '<option value="'+k+'"'+(gdk(ref.s)===k?' selected':'')+'>'+y+'</option>';}).join('')+'</select>';}
     else pick='<input class="fd-in" type="date" value="'+gdk(ref.s)+'" onchange="fdSetRefStart(this.value)" aria-label="Início da comparação">';
@@ -4139,11 +4161,11 @@ function fdBestCard(b){
   var a=gdk(b.clipS),z=gdk(b.e),C=fdC();
   var bd=null;Object.keys(C.days).forEach(function(k){if(k<a||k>z)return;var x=C.days[k];if(x.off)return;if(!bd||x.pts>bd.pts)bd=x;});
   function bestOf(g){var r=null;fdSeries(g).forEach(function(x){if(gdk(x.e)<a||gdk(x.s)>z||x.vac)return;if(!r||x.pts>r.pts)r=x;});return r;}
-  var bw=bestOf('S'),bm=(fd.per==='year'||fd.per==='all')?bestOf('M'):null;
+  var bw=bestOf('S'),bm=fdDiff(b.clipS,b.e)>93?bestOf('M'):null;
   var items=[['rec','Melhor dia',bd?fdN(bd.pts):'—',bd?FD_DW[bd.d.getDay()]+' '+fdDM(bd.d):'',' var(--gold)'],
     ['sem','Melhor semana',bw?fdN(bw.pts):'—',bw?fdDM(bw.s)+' a '+fdDM(bw.e):'','#7fb2ff']];
   if(bm)items.push(['mes','Melhor mês',fdN(bm.pts),FD_MNL[bm.s.getMonth()]+(fd.per==='all'?' '+String(bm.s.getFullYear()).slice(2):''),'#4f8cf0']);
-  var t=fd.per==='all'?'Melhores de sempre':fd.per==='year'?'Melhores de '+b.s.getFullYear():fd.per==='month'?'Melhores de '+FD_MNL[b.s.getMonth()]:fd.per==='qtr'?'Melhores do '+fdCurLabel(b):'Melhores do período';
+  var t=fd.per==='all'?'Melhores de sempre':fd.per==='year'?'Melhores de '+b.s.getFullYear():fd.per==='month'?'Melhores de '+FD_MNL[b.s.getMonth()]:(fd.per==='qtr'||fd.per==='sem')?'Melhores do '+fdCurLabel(b):fd.per==='week'?'Melhores da semana':'Melhores do período';
   return '<section class="fd-card"><div class="fd-h"><h3>'+t+'</h3></div><div class="fd-best" style="grid-template-columns:repeat('+items.length+',minmax(0,1fr))">'
     +items.map(function(x,i){return '<div'+(i===0?' class="fd-tap" role="button" onclick="fdShOpen(\'melhores\')"':'')+' style="border-color:'+x[4]+'">'+fsAchIcon(x[0],28)+'<span>'+x[1]+'</span><b style="color:'+x[4]+'">'+x[2]+'</b><i>'+x[3]+'</i></div>';}).join('')+'</div></section>';
 }
@@ -4169,7 +4191,7 @@ function fdCatCard(b,ref){
       return '<div class="fd-cat"><span class="fd-catn"><i style="background:'+CATS[c].color+'"></i>'+CATS[c].label.split(' &')[0].split(' Pessoal')[0]+'</span><div style="flex:1">'+fdBar(v/mx*100,CATS[c].color,8)+'</div><b>'+fdK(v)+'</b><span class="fd-catp">'+(rs?(p===null?'—':'<span style="color:'+(p>0?'var(--green)':p<0?'var(--red)':'var(--text-dim)')+'">'+(p>0?'+':'')+p+'%</span>'):Math.round(v/tot*100)+'%')+'</span></div>';}).join('')
       +'<div class="fd-catb"><span style="color:var(--gold)">Bônus de tarefas +'+fdN(cs.task+cs.sprint)+'</span><span style="color:var(--accent2)">Deuses +'+fdN(cs.god)+'</span><span style="color:#7fb2ff">Recordes +'+fdN(cs.rec)+'</span></div>';
   }else if(mode==='lines'){
-    var g=(fd.per==='7d'||fd.per==='30d'||fd.per==='month')?'D':(fd.per==='year'||fd.per==='qtr')?'S':'M';
+    var g=fd.per==='all'?'M':fdDiff(b.clipS,b.e)<=93?'D':'S';
     var a=gdk(b.clipS),z=gdk(b.e),bk=fdSeries(g).filter(function(x){return gdk(x.e)>=a&&gdk(x.s)<=z;});
     var series={};CAT_ORDER.forEach(function(c){series[c]=bk.map(function(x){if(x.vac)return null;var o=fdCatSum(x.s<b.clipS?b.clipS:x.s,x.e>b.e?b.e:x.e);return o.cats[c]||0;});});
     var hi=fd.catHi;if(!hi||!hi.length){hi=CAT_ORDER.slice().sort(function(p,q){return (cs.cats[q]||0)-(cs.cats[p]||0);}).slice(0,2);}
@@ -4433,7 +4455,7 @@ function fdEventsCard(b,ref){
     +tile('<span class="fd-flame">🔥</span>','Streaks quebrados',big(E.brk,'var(--red)'),'',R&&pv(R.brk),function(x){return x.brk;},'var(--red)')
     +tile(fsAchIcon('sem',26),'Recordes',big(E.rec,'#7fb2ff'),'',R&&pv(R.rec),function(x){return x.rec;},'#7fb2ff')+'</div>';
   function row(t,list,obj,prevObj){return '<div class="fd-evr"><span>'+t+'</span><div>'+list.map(function(k){return '<span>'+fsAchIcon(k,28,obj[k]?'on':'off')+'<b>'+obj[k]+'</b>'+(prevObj?'<i>'+prevObj[k]+'</i>':'')+'</span>';}).join('')+'</div></div>';}
-  var t=fd.per==='all'?'Eventos de sempre':fd.per==='year'?'Eventos de '+b.s.getFullYear():fd.per==='month'?'Eventos de '+FD_MNL[b.s.getMonth()]:fd.per==='qtr'?'Eventos do '+fdCurLabel(b):'Eventos do período';
+  var t=fd.per==='all'?'Eventos de sempre':fd.per==='year'?'Eventos de '+b.s.getFullYear():fd.per==='month'?'Eventos de '+FD_MNL[b.s.getMonth()]:(fd.per==='qtr'||fd.per==='sem')?'Eventos do '+fdCurLabel(b):fd.per==='week'?'Eventos da semana':'Eventos do período';
   return '<section class="fd-card"><div class="fd-h"><h3>'+t+'</h3><span class="fd-dim">barrinhas por '+(unit===1?'dia':unit===7?'semana':'mês')+'</span></div>'+g
     +row('Deuses atingidos',FD_GODS.map(function(x){return x[0];}),E.godBy,R&&R.godBy)
     +row('Medalhas do dia',FD_DMED,E.med,R&&R.med)+'</section>';
