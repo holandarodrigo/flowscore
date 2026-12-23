@@ -8778,10 +8778,10 @@ function selecionarBusca(key){
 // Correção única: recalcula o bônus de recorde de todos os dias com a regra revisada
 // (recorde vale se o dia superou os dias ANTERIORES; perde se o próprio dia caiu).
 // Tempo mínimo de histórico para recorde valer (regra de 23/12): semana depois de 3 semanas completas (seg–dom)
-// desde o início do app; mês depois de 1 mês; ano depois de 2 meses; histórico depois de 3 meses.
+// desde o início do app; mês, ano e histórico depois de 1 mês (ajuste dele em 23/12).
 function fsRecMin(){const S=new Date(PROJECT_START);S.setHours(0,0,0,0);const m0=new Date(S);m0.setDate(S.getDate()+((8-S.getDay())%7));
   const sem=new Date(m0);sem.setDate(m0.getDate()+21);const plus=function(n){return new Date(S.getFullYear(),S.getMonth()+n,S.getDate());};
-  return {sem:gdk(sem),mes:gdk(plus(1)),ano:gdk(plus(2)),rec:gdk(plus(3))};}
+  return {sem:gdk(sem),mes:gdk(plus(1)),ano:gdk(plus(1)),rec:gdk(plus(1))};}
 function recordBonusReconcileAll(flag,fromK,force){
   flag=flag||'fs_recfix_v2';
   if(!force&&localStorage.getItem(flag))return 0;
