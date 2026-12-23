@@ -952,6 +952,18 @@ if (_auth) _auth.onAuthStateChanged(async user => {
 .fd-rk>em{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:13px;width:16px;color:var(--text-dim)}.fd-rk>span{flex:1;font-size:12.5px}
 .fd-rk>span i{display:block;font-style:normal;font-size:10.5px;color:var(--text-dim)}.fd-rk>b{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800}
 .fd-box{background:var(--surface2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.fd-phero{display:flex;align-items:center;gap:12px;background:var(--surface2);border-radius:12px;padding:10px}
+.fd-phero>div:nth-child(2){display:flex;flex-direction:column}.fd-phero span{font-size:11px;color:var(--text-dim)}
+.fd-phero b{font-family:'Barlow Condensed',sans-serif;font-size:24px;font-weight:800;line-height:1.05}.fd-phero i{font-style:normal;font-size:11px;color:var(--text-dim)}
+.fd-pbest{margin-left:auto;display:flex;flex-direction:column;align-items:center;gap:2px}.fd-pbest span{font-size:10.5px;color:var(--gold)!important}
+.fd-ptl{position:relative;padding-left:14px}.fd-ptl::before{content:'';position:absolute;left:4px;top:8px;bottom:8px;width:2px;background:var(--border2)}
+.fd-pcr{position:relative;display:flex;align-items:center;gap:8px;padding:3px 0}
+.fd-pcr>i{position:absolute;left:-14px;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 3px var(--surface)}
+.fd-pcr>em{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);width:38px;flex:none}
+.fd-pcard{flex:1;min-width:0;display:flex;align-items:center;gap:6px;border-radius:9px;padding:3px 8px;border:1px solid}
+.fd-pcard.up{background:#15241b;border-color:#2f6b45}.fd-pcard.dn{background:#2a1618;border-color:#6b2f35}
+.fd-pcard>b{font-size:11px}.fd-pcard.up>b{color:var(--green)}.fd-pcard.dn>b{color:var(--red)}
+.fd-pcard>span{flex:1;font-size:12.5px;white-space:nowrap}.fd-pcard small{font-size:10px;color:var(--text-dim)}
 .fd-tap{cursor:pointer}.fd-tap:active{opacity:.7}
 </style>
 <body>
@@ -4353,15 +4365,42 @@ function fdShRecordes(){
     body:'<div class="fd-leg"><span><i style="background:#7fb2ff;height:8px"></i>recordes</span><span><i style="background:#2f5fbf;height:8px"></i>com recorde do ano ou histórico</span></div>'+ch.html+(det||'<div class="fd-note">Toque numa barra para ver de que recorde vieram os pontos.</div>')
       +fdShStats([['No período',fdN(tot),'#7fb2ff','pontos de recorde'],['Recordes',cnt.sem+cnt.mes+cnt.ano+cnt.rec,'var(--text)',cnt.sem+' sem · '+cnt.mes+' mês · '+cnt.ano+' ano · '+cnt.rec+' hist.']])};
 }
-// 9. patente (direção a escolher; provisório: lista das mudanças)
+// 9. patente: cabeçalho da C, gráfico em degraus da A, trocas "de → para" com cartões e bolinhas da B
 function fdShPatente(){
-  var C=fdC(),from=gdk(fdAdd(fsMondayOf(C.today),-364)),ev=fsPatenteEvents().filter(function(e){return e.k>=from;}),up=0,dn=0;
-  ev.forEach(function(e){if(e.dir==='up')up+=e.n;else dn+=e.n;});
-  var pi=function(r){return r>=0?'<img src="'+PATENTES_DATA[r].img+'" alt="" style="width:28px;height:28px;object-fit:contain">':'<div class="fd-empty" style="width:28px;height:28px;flex:none">—</div>';};
-  var li=ev.slice().reverse().map(function(e){var from_=e.dir==='up'?e.to-e.n:e.to+e.n;return '<div class="fd-lr"><em style="width:44px;text-align:left">'+fdDM(fdD(e.k))+'</em>'+pi(from_)+'<b style="color:'+(e.dir==='up'?'var(--green)':'var(--red)')+'">'+(e.dir==='up'?'▲':'▼')+'</b>'+pi(e.to)+'<span>'+(from_>=0?PATENTES_DATA[from_].abbrev:'—')+' → '+(e.to>=0?PATENTES_DATA[e.to].abbrev:'sem patente')+'</span></div>';}).join('')||'<div class="fd-note">Nenhuma mudança de patente no último ano.</div>';
-  return {t:'Patente no último ano',sub:'52 semanas',body:'<div class="fd-cmpfoot"><span style="color:var(--green)">▲ '+up+' promoções</span><span style="color:var(--red)">▼ '+dn+' rebaixamentos</span></div>'+li};
+  var C=fdC(),today=C.today,cur=loadPatente().rank,ev=fsPatenteEvents();
+  var wk=fdYearBuckets('S').slice(-52),from=wk.length?gdk(wk[0].s):gdk(today);
+  // patente no fim de cada semana: parte da atual e desfaz as mudanças posteriores
+  var rankAt=function(k){var r=cur;ev.forEach(function(e){if(e.k>k)r+=e.dir==='up'?-e.n:e.n;});return Math.max(-1,Math.min(PATENTE_MAX_RANK,r));};
+  var ranks=wk.map(function(b){return rankAt(gdk(b.e));});ranks.push(cur);
+  var lo=Math.min.apply(null,ranks),hi=Math.max.apply(null,ranks);if(hi-lo<2){lo=Math.max(-1,lo-1);hi=Math.min(PATENTE_MAX_RANK,hi+1);}
+  var inY=ev.filter(function(e){return e.k>=from;}),up=0,dn=0;inY.forEach(function(e){if(e.dir==='up')up+=e.n;else dn+=e.n;});
+  var best=Math.max.apply(null,ranks);
+  var pim=function(r,sz){return r>=0?'<img src="'+PATENTES_DATA[r].img+'" alt="'+PATENTES_DATA[r].abbrev+'" style="width:'+sz+'px;height:'+sz+'px;object-fit:contain;flex:none">':'<div class="fd-empty" style="width:'+sz+'px;height:'+sz+'px;flex:none">—</div>';};
+  var ab=function(r){return r>=0?PATENTES_DATA[r].abbrev:'—';};
+  // cabeçalho (C)
+  var head='<div class="fd-phero">'+pim(cur,52)+'<div><span>hoje</span><b>'+(cur>=0?ab(cur):'Sem patente')+'</b><i>'+(cur>=0?PATENTES_DATA[cur].name:'')+'</i></div>'
+    +'<div class="fd-pbest">'+pim(best,34)+'<span>maior: '+ab(best)+'</span></div></div>';
+  // gráfico em degraus (A) com as insígnias no eixo
+  var W=Math.min(window.innerWidth,480)-84,n=ranks.length,step=Math.min(22,Math.max(14,150/(hi-lo+1))),H=(hi-lo)*step+16;
+  var y=function(r){return H-8-(r-lo)*step;},sx=W/Math.max(1,n-1);
+  var sv='<svg width="'+W+'" height="'+H+'" style="display:block">';
+  for(var r=lo;r<=hi;r++)sv+='<line x1="0" x2="'+W+'" y1="'+y(r)+'" y2="'+y(r)+'" stroke="var(--surface3)"/>';
+  var pts=[];ranks.forEach(function(r,i){if(i)pts.push((i*sx).toFixed(1)+','+y(ranks[i-1]));pts.push((i*sx).toFixed(1)+','+y(r));});
+  sv+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="var(--gold)" stroke-width="2"/>';
+  ranks.forEach(function(r,i){if(i&&r!==ranks[i-1])sv+='<circle cx="'+(i*sx).toFixed(1)+'" cy="'+y(r)+'" r="3.5" fill="'+(r>ranks[i-1]?'var(--green)':'var(--red)')+'" stroke="var(--surface)" stroke-width="1.5"/>';});
+  sv+='</svg>';
+  var ax='<div style="flex:none;width:30px;height:'+H+'px;position:relative">';for(var q=lo;q<=hi;q++)ax+='<span style="position:absolute;left:2px;top:'+(y(q)-9)+'px">'+pim(q,18)+'</span>';ax+='</div>';
+  var lab='<div class="fd-cmpfoot" style="margin-left:32px;font-family:JetBrains Mono,monospace;font-size:9.5px"><span>'+(wk.length?fdDM(wk[0].s):'')+'</span><span>'+(wk.length?fdDM(wk[Math.floor(wk.length/2)].s):'')+'</span><span>hoje</span></div>';
+  // trocas: de qual para qual, cartões da B (mais baixos) com bolinhas
+  var li='';
+  inY.slice().reverse().forEach(function(e){var u=e.dir==='up',fr=u?e.to-e.n:e.to+e.n;
+    li+='<div class="fd-pcr"><i style="background:'+(u?'var(--green)':'var(--red)')+'"></i><em>'+fdDM(fdD(e.k))+'</em><div class="fd-pcard '+(u?'up':'dn')+'">'+pim(fr,24)+'<b>'+(u?'▲':'▼')+'</b>'+pim(e.to,24)+'<span>'+ab(fr)+' → <strong>'+ab(e.to)+'</strong></span><small>'+(u?'promovido':'rebaixado')+'</small></div></div>';});
+  li=li?'<div class="fd-ptl">'+li+'</div>':'<div class="fd-note">Nenhuma mudança de patente no último ano.</div>';
+  return {t:'Patente no último ano',sub:'últimas 52 semanas fechadas',
+    body:head+'<div style="display:flex">'+ax+sv+'</div>'+lab
+      +'<div class="fd-cmpfoot" style="font-family:JetBrains Mono,monospace;font-size:12px"><span style="color:var(--green)">▲ '+up+' promoções</span><span style="color:var(--red)">▼ '+dn+' rebaixamentos</span></div>'
+      +'<div class="fd-sub2">Trocas de patente</div>'+li};
 }
-
 // ── legenda dos ícones (rodapé) ──
 function fdLegendCard(){
   var it=function(k,n,d){return '<div class="fd-lg">'+fsAchIcon(k,26)+'<div><b>'+n+'</b><span>'+d+'</span></div></div>';};
