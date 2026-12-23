@@ -932,6 +932,27 @@ if (_auth) _auth.onAuthStateChanged(async user => {
 .fd-lg{display:flex;align-items:center;gap:8px;min-width:0}.fd-lg>div{display:flex;flex-direction:column;min-width:0}
 .fd-lg b{font-size:12px;color:var(--text)}.fd-lg span{font-size:10.5px;color:var(--text-dim)}
 .fd-evr b{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2)}.fd-evr i{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-dim)}
+
+.fd-ov{position:fixed;inset:0;z-index:1500;background:rgba(0,0,0,.66);display:flex;align-items:flex-end;justify-content:center;--text-dim:#b4b4cc;--text3:#dcdce8;--text2:#f0f0f8}
+.fd-shc{background:var(--surface);border-top:1px solid var(--border2);border-radius:20px 20px 0 0;width:100%;max-width:480px;max-height:88vh;overflow:auto;padding:10px 16px 28px;display:flex;flex-direction:column;gap:10px}
+.fd-grab{width:40px;height:4px;border-radius:2px;background:var(--border2);align-self:center}
+.fd-shh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.fd-shh>div{display:flex;flex-direction:column;gap:2px}.fd-shh b{font-family:'Barlow Condensed',sans-serif;font-size:21px;font-weight:800}.fd-shh span{font-size:11.5px;color:var(--text-dim)}
+.fd-x{width:32px;height:32px;border-radius:8px;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);flex:none;cursor:pointer}
+.fd-togs{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.fd-sst{display:grid;gap:8px}.fd-sst>div{background:var(--surface2);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.fd-sst span,.fd-sst i{font-size:10.5px;color:var(--text-dim);font-style:normal}.fd-sst b{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:800}
+.fd-sub2{font-size:12.5px;font-weight:700;color:var(--text);margin-top:4px}
+.fd-lr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--surface3);font-size:12.5px}
+.fd-lr>i{width:10px;height:10px;border-radius:2px;flex:none}.fd-lr>span{flex:1;min-width:0}.fd-lr>b{font-family:'JetBrains Mono',monospace;font-size:13px}
+.fd-lr>em{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);width:38px;text-align:right}
+.fd-stack{display:flex;height:22px;border-radius:6px;overflow:hidden}
+.fd-big{display:flex;align-items:baseline;gap:8px}.fd-big b{font-family:'Barlow Condensed',sans-serif;font-size:34px;font-weight:800;color:var(--accent2)}.fd-big span{font-size:12px;color:var(--text-dim)}
+.fd-rk{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--surface3)}
+.fd-rk>em{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:13px;width:16px;color:var(--text-dim)}.fd-rk>span{flex:1;font-size:12.5px}
+.fd-rk>span i{display:block;font-style:normal;font-size:10.5px;color:var(--text-dim)}.fd-rk>b{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:800}
+.fd-box{background:var(--surface2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.fd-tap{cursor:pointer}.fd-tap:active{opacity:.7}
 </style>
 <body>
 <div id="splash"><img id="spPhoto" class="sp-photo" alt=""><img id="spLogo" class="sp-logo" src="img/logo_flowscore.webp" alt="FlowScore"><div class="sp-bar"><i></i></div></div>
@@ -3931,13 +3952,13 @@ function fdNumbers(b,ref){
   var today=todayBrasilia(),ce=b.e>=today?fdAdd(today,-1):b.e;
   var st=fdStats(b.clipS,b.e),sc=fdStats(b.clipS,ce);
   var rs=ref?fdStats(ref.s,ref.e):null,rc=ref?fdStats(ref.s,fdAdd(ref.s,fdDiff(b.clipS,ce))):null;
-  var col=function(v,l,c,d){return '<div class="fd-kpi"><b style="color:'+c+'">'+v+'</b><span>'+l+'</span>'+(d||'')+'</div>';};
+  var col=function(v,l,c,d,k){return '<div class="fd-kpi fd-tap" role="button" onclick="fdShOpen(\''+k+'\')"><b style="color:'+c+'">'+v+'</b><span>'+l+'</span>'+(d||'')+'</div>';};
   var mp=Math.round(sc.metaPct*100);
   return '<section class="fd-card fd-nums">'
-    +col(fdK(st.pts),'pontos','var(--accent2)',rs?fdDelta(st.pts,rs.pts):'')
-    +col(fdN(sc.avg),'média/dia','var(--text)',rc?fdDelta(sc.avg,rc.avg):'')
-    +col(Math.round(sc.aprov*100)+'%','aproveit.','var(--gold)',rc?fdDelta(sc.aprov,rc.aprov):'')
-    +'<div class="fd-kpi"><div class="fd-fat" role="img" aria-label="'+mp+'% dos dias com meta"><div style="width:'+mp+'%"></div><b'+(mp<30?' style="left:calc('+mp+'% + 5px);color:var(--text)"':'')+'>'+mp+'%</b></div><span>'+sc.meta+' de '+sc.act+' metas</span>'+(rc?fdDelta(sc.meta,rc.meta):'')+'</div>'
+    +col(fdK(st.pts),'pontos','var(--accent2)',rs?fdDelta(st.pts,rs.pts):'','pontos')
+    +col(fdN(sc.avg),'média/dia','var(--text)',rc?fdDelta(sc.avg,rc.avg):'','media')
+    +col(Math.round(sc.aprov*100)+'%','aproveit.','var(--gold)',rc?fdDelta(sc.aprov,rc.aprov):'','aprov')
+    +'<div class="fd-kpi fd-tap" role="button" onclick="fdShOpen(\'metas\')"><div class="fd-fat" role="img" aria-label="'+mp+'% dos dias com meta"><div style="width:'+mp+'%"></div><b'+(mp<30?' style="left:calc('+mp+'% + 5px);color:var(--text)"':'')+'>'+mp+'%</b></div><span>'+sc.meta+' de '+sc.act+' metas</span>'+(rc?fdDelta(sc.meta,rc.meta):'')+'</div>'
     +'</section>';
 }
 
@@ -4112,7 +4133,7 @@ function fdBestCard(b){
   if(bm)items.push(['mes','Melhor mês',fdN(bm.pts),FD_MNL[bm.s.getMonth()]+(fd.per==='all'?' '+String(bm.s.getFullYear()).slice(2):''),'#4f8cf0']);
   var t=fd.per==='all'?'Melhores de sempre':fd.per==='year'?'Melhores de '+b.s.getFullYear():fd.per==='month'?'Melhores de '+FD_MNL[b.s.getMonth()]:fd.per==='qtr'?'Melhores do '+fdCurLabel(b):'Melhores do período';
   return '<section class="fd-card"><div class="fd-h"><h3>'+t+'</h3></div><div class="fd-best" style="grid-template-columns:repeat('+items.length+',minmax(0,1fr))">'
-    +items.map(function(x){return '<div style="border-color:'+x[4]+'">'+fsAchIcon(x[0],28)+'<span>'+x[1]+'</span><b style="color:'+x[4]+'">'+x[2]+'</b><i>'+x[3]+'</i></div>';}).join('')+'</div></section>';
+    +items.map(function(x,i){return '<div'+(i===0?' class="fd-tap" role="button" onclick="fdShOpen(\'melhores\')"':'')+' style="border-color:'+x[4]+'">'+fsAchIcon(x[0],28)+'<span>'+x[1]+'</span><b style="color:'+x[4]+'">'+x[2]+'</b><i>'+x[3]+'</i></div>';}).join('')+'</div></section>';
 }
 
 // ── por categoria ──
@@ -4158,6 +4179,189 @@ function fdCatCard(b,ref){
   return '<section class="fd-card">'+head+body+'</section>';
 }
 
+// ═══ JANELAS POR CIMA (rodada 6) — sempre 1 ano para trás, sem depender do filtro ═══
+// Semana: últimas 52 semanas fechadas. Mês: últimos 12 meses fechados.
+// "Só produtividade" = tarefas + medalhas do dia (sem crédito dos deuses e sem bônus de recorde).
+var fdSh={kind:null,gran:'S',bonus:'all',sel:null};
+function fdReal(k){
+  var C=fdC(),e=C.h[k],x=C.days[k];if(!x||x.off)return 0;
+  if(e&&e.recordScore!=null&&!x.today)return e.recordScore;
+  var c=fdDayCats(k);return Math.max(0,x.pts-c.god-c.rec-c.sprint);
+}
+// baldes fechados ao longo de todo o histórico (para as médias móveis) e o recorte de 1 ano
+function fdYearBuckets(g){
+  var C=fdC(),today=C.today,S=fdStart(),out=[],cur;
+  if(g==='S'){var endMon=fsMondayOf(today);cur=fsMondayOf(S);
+    while(cur<endMon){var e=fdAdd(cur,6);out.push({s:new Date(cur),e:e});cur=fdAdd(cur,7);}}
+  else{var endM=new Date(today.getFullYear(),today.getMonth(),1);cur=new Date(S.getFullYear(),S.getMonth(),1);
+    while(cur<endM){out.push({s:new Date(cur),e:new Date(cur.getFullYear(),cur.getMonth()+1,0)});cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);}}
+  out.forEach(function(b){var o={act:0,nom:0,pts:0,real:0,meta:0,metaReal:0,rec:0,recBy:{sem:0,mes:0,ano:0,rec:0},recPts:{sem:0,mes:0,ano:0,rec:0},hasAno:false};
+    for(var d=new Date(b.s);d<=b.e;d=fdAdd(d,1)){var k=gdk(d),x=C.days[k];if(!x)continue;o.nom++;if(x.off)continue;
+      o.act++;o.pts+=x.pts;var r=fdReal(k);o.real+=r;if(x.pts>=DAILY_GOAL){o.meta++;if(r>=DAILY_GOAL)o.metaReal++;}
+      var ms=C.ms[k]||[],tb=recordBonusTable(k);
+      FD_RECS.forEach(function(id){if(ms.indexOf(id)>=0){o.recBy[id]++;o.recPts[id]+=tb[id];o.rec+=tb[id];if(id==='ano'||id==='rec')o.hasAno=true;}});}
+    Object.assign(b,o);b.vac=o.nom>0&&o.act===0;b.key=gdk(b.s);});
+  out=out.filter(function(b){return b.nom>0;});
+  return out;
+}
+function fdShOpen(kind){fdSh.kind=kind;fdSh.sel=null;if(kind==='pontos'||kind==='melhores'||kind==='deuses')fdSh.gran='S';fdShRender();}
+function fdShClose(){var o=document.getElementById('fdSheet');if(o)o.remove();fdSh.kind=null;}
+function fdShSet(k,v){fdSh[k]=v;if(k!=='sel')fdSh.sel=null;fdShRender();}
+function fdShRender(){
+  var o=document.getElementById('fdSheet');
+  if(!o){o=document.createElement('div');o.id='fdSheet';o.className='fd-ov';o.onclick=function(e){if(e.target===o)fdShClose();};document.body.appendChild(o);}
+  var keep=o.querySelector('.fd-shc');var st=keep?keep.scrollTop:0;
+  var f={media:fdShMedia,aprov:fdShAprov,metas:fdShMetas,pontos:fdShPontos,melhores:fdShMelhores,arma:fdShArma,deuses:fdShDeuses,recordes:fdShRecordes,patente:fdShPatente}[fdSh.kind];
+  var r=f();
+  o.innerHTML='<div class="fd-shc" role="dialog" aria-label="'+r.t+'"><div class="fd-grab"></div><div class="fd-shh"><div><b>'+r.t+'</b><span>'+r.sub+'</span></div><button class="fd-x" onclick="fdShClose()" aria-label="Fechar">✕</button></div>'+(r.tog||'')+r.body+'</div>';
+  o.querySelector('.fd-shc').scrollTop=st;
+  var c=o.querySelector('.fd-shc');c.innerHTML=c.innerHTML.split('#5a5a70').join('#9a9ab4').split('opacity:.55;').join('opacity:.9;');
+}
+function fdShSeg(key,opts){return fdSeg(opts,fdSh[key],"(function(v){fdShSet('"+key+"',v)})",key,true);}
+function fdGranSeg(){return fdShSeg('gran',[['S','Semana'],['M','Mês']]);}
+function fdBonusSeg(){return fdShSeg('bonus',[['all','Com todos os bônus'],['real','Só produtividade']]);}
+function fdShSub(){var b=fdYearBuckets(fdSh.gran),z=fdSh.gran==='S'?b.slice(-52):b.slice(-12);
+  if(!z.length)return '';return (fdSh.gran==='S'?'últimas '+z.length+' semanas fechadas':'últimos '+z.length+' meses fechados')+' · '+fdDM(z[0].s)+'/'+String(z[0].s.getFullYear()).slice(2)+' a '+fdDM(z[z.length-1].e)+'/'+String(z[z.length-1].e.getFullYear()).slice(2);}
+function fdBLabel(b){return fdSh.gran==='S'?'semana de '+fdDM(b.s):FD_MNL[b.s.getMonth()]+' '+b.s.getFullYear();}
+// gráfico de barras que cabe na largura da janela; toque numa barra seleciona
+function fdShBars(all,val,o){
+  o=o||{};var z=fdSh.gran==='S'?all.slice(-52):all.slice(-12),off=all.length-z.length;
+  var vals=all.map(function(b){return b.vac?null:val(b);});
+  var ma=o.ma?[fdMAv(vals,o.ma[0]),fdMAv(vals,o.ma[1])]:null;
+  var W=Math.min(window.innerWidth,480)-72,H=130,n=z.length,sl=W/n,bw=sl*(n>20?.74:.62);
+  var mx=0;z.forEach(function(b,i){var v=vals[off+i];if(v!=null)mx=Math.max(mx,v);if(ma){[0,1].forEach(function(j){var m=ma[j][off+i];if(m!=null)mx=Math.max(mx,m);});}});
+  if(o.goal)mx=Math.max(mx,o.goal);mx=Math.max(mx*1.1,o.min||1);
+  var y=function(v){return H-H*v/mx;},fmtv=o.fmt||fdK;
+  var s='<svg width="'+W+'" height="'+(H+18)+'" style="display:block;overflow:visible">';
+  for(var q=1;q<4;q++)s+='<line x1="0" x2="'+W+'" y1="'+(H*q/4)+'" y2="'+(H*q/4)+'" stroke="var(--surface3)"/>';
+  z.forEach(function(b,i){var x=i*sl+(sl-bw)/2,v=vals[off+i],sel=fdSh.sel===i;
+    s+='<rect x="'+(i*sl)+'" y="0" width="'+sl+'" height="'+(H+4)+'" fill="transparent" onclick="fdShSet(\'sel\','+(sel?'null':i)+')" style="cursor:pointer"/>';
+    if(b.vac){s+='<rect x="'+x+'" y="'+(H-12)+'" width="'+bw+'" height="10" rx="2" fill="none" stroke="#22d3ee" stroke-opacity=".7" stroke-dasharray="2 2" pointer-events="none"/><rect x="'+x+'" y="'+(H+1)+'" width="'+bw+'" height="3" fill="#22d3ee" pointer-events="none"/>';return;}
+    if(!v){s+='<rect x="'+x+'" y="'+(H-2)+'" width="'+bw+'" height="2" fill="var(--surface3)" pointer-events="none"/>';return;}
+    s+='<rect x="'+x.toFixed(1)+'" y="'+y(v).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(H-y(v)).toFixed(1)+'" rx="1.5" fill="'+(o.col?o.col(b,v):'var(--accent)')+'"'+(sel?' stroke="var(--gold)" stroke-width="2"':'')+' pointer-events="none"/>';});
+  if(ma)[['var(--cyan)',0],['var(--pink)',1]].forEach(function(c){var p=[];z.forEach(function(b,i){var m=ma[c[1]][off+i];if(m!=null&&!b.vac)p.push((i*sl+sl/2).toFixed(1)+','+y(m).toFixed(1));});
+    if(p.length>1)s+='<polyline points="'+p.join(' ')+'" fill="none" stroke="'+c[0]+'" stroke-width="1.6" pointer-events="none"/>';});
+  if(o.goal)s+='<line x1="0" x2="'+W+'" y1="'+y(o.goal)+'" y2="'+y(o.goal)+'" stroke="var(--green)" stroke-opacity=".6" stroke-dasharray="4 3" pointer-events="none"/>';
+  var step=fdSh.gran==='S'?9:2;z.forEach(function(b,i){if(i%step)return;s+='<text x="'+(i*sl+(fdSh.gran==='S'?0:sl/2))+'" y="'+(H+15)+'" font-size="9.5" fill="var(--text-dim)" font-family="JetBrains Mono,monospace"'+(fdSh.gran==='S'?'':' text-anchor="middle"')+'>'+(fdSh.gran==='S'?fdDM(b.s):FD_MN[b.s.getMonth()])+'</text>';});
+  s+='</svg>';
+  var ax='<div class="fd-axis" style="height:'+H+'px">';[mx/1.1,mx/2.2,0].forEach(function(v){if(o.goal&&Math.abs(y(v)-y(o.goal))<13)return;ax+='<span style="top:'+(y(v)-6)+'px">'+fmtv(v)+'</span>';});
+  if(o.goal)ax+='<span class="g" style="top:'+(y(o.goal)-6)+'px">'+fmtv(o.goal)+'</span>';ax+='</div>';
+  var leg=ma?'<div class="fd-leg"><span><i style="background:var(--cyan)"></i>MM'+o.ma[0]+'</span><span><i style="background:var(--pink)"></i>MM'+o.ma[1]+'</span>'+(o.goal?'<span><i class="dash"></i>'+(o.goalLbl||'')+'</span>':'')+'</div>':'';
+  var tip='';if(fdSh.sel!=null&&z[fdSh.sel]){var b=z[fdSh.sel];tip='<div class="fd-tip" style="display:flex"><span>'+(o.tip?o.tip(b,vals[off+fdSh.sel]):'<b>'+fmtv(vals[off+fdSh.sel]||0)+'</b> · '+fdBLabel(b))+'</span></div>';}
+  return {html:leg+'<div class="fd-chart">'+ax+'<div style="flex:1;min-width:0;padding-left:2px">'+s+'</div></div>'+tip,z:z,vals:vals.slice(off)};
+}
+function fdMAv(vals,N){var res=[],win=[];vals.forEach(function(v){if(v==null){res.push(null);return;}win.push(v);if(win.length>N)win.shift();res.push(win.reduce(function(a,x){return a+x;},0)/win.length);});return res;}
+function fdShStats(items){return '<div class="fd-sst" style="grid-template-columns:repeat('+items.length+',minmax(0,1fr))">'+items.map(function(x){return '<div><span>'+x[0]+'</span><b style="color:'+x[2]+'">'+x[1]+'</b><i>'+x[3]+'</i></div>';}).join('')+'</div>';}
+function fdMAs(){return fdSh.gran==='S'?[4,12]:[3,12];}
+// 1. média por dia ativo
+function fdShMedia(){
+  var all=fdYearBuckets(fdSh.gran),real=fdSh.bonus==='real';
+  var val=function(b){return b.act?(real?b.real:b.pts)/b.act:0;};
+  var ch=fdShBars(all,val,{ma:fdMAs(),goal:DAILY_GOAL,goalLbl:'Meta 500',fmt:fdN,col:function(b,v){return v>=DAILY_GOAL?'var(--green)':'var(--accent)';},
+    tip:function(b,v){return '<b>'+fdN(v||0)+' pts/dia</b> · '+fdBLabel(b)+' · '+b.act+' dias ativos';}});
+  var z=ch.z.filter(function(b){return !b.vac;}),tp=0,ta=0;z.forEach(function(b){tp+=real?b.real:b.pts;ta+=b.act;});
+  var best=z.reduce(function(m,b){return !m||val(b)>val(m)?b:m;},null),hit=z.filter(function(b){return val(b)>=DAILY_GOAL;}).length;
+  return {t:'Média por dia',sub:fdShSub(),tog:'<div class="fd-togs">'+fdGranSeg()+fdBonusSeg()+'</div>',
+    body:ch.html+fdShStats([['No período',ta?fdN(tp/ta):'—','var(--text)','por dia ativo'],['Melhor '+(fdSh.gran==='S'?'semana':'mês'),best?fdN(val(best)):'—','var(--gold)',best?fdBLabel(best).replace('semana de ',''):''],['Acima de 500',hit,'var(--green)','de '+z.length]])
+      +'<div class="fd-note">Cada barra é a média por dia ativo (folga e domingo em descanso não entram). Semana ou mês inteiro de folga fica vazio e fora das médias.'+(real?' Só produtividade: tarefas e medalhas do dia, sem crédito dos deuses e sem bônus de recorde.':'')+'</div>'};
+}
+// 2. aproveitamento
+function fdShAprov(){
+  var all=fdYearBuckets(fdSh.gran),real=fdSh.bonus==='real';
+  var val=function(b){return b.act?(real?b.real:b.pts)/(DAILY_GOAL*b.act)*100:0;};
+  var ch=fdShBars(all,val,{ma:fdMAs(),goal:100,goalLbl:'100%',fmt:function(v){return Math.round(v)+'%';},col:function(b,v){return v>=100?'var(--green)':'var(--accent)';},
+    tip:function(b,v){return '<b>'+Math.round(v||0)+'%</b> · '+fdBLabel(b)+' · '+fdN(real?b.real:b.pts)+' de '+fdN(DAILY_GOAL*b.act);}});
+  var z=ch.z.filter(function(b){return !b.vac;}),tp=0,ta=0;z.forEach(function(b){tp+=real?b.real:b.pts;ta+=b.act;});
+  return {t:'Aproveitamento',sub:fdShSub(),tog:'<div class="fd-togs">'+fdGranSeg()+fdBonusSeg()+'</div>',
+    body:ch.html+fdShStats([['No período',ta?Math.round(tp/(DAILY_GOAL*ta)*100)+'%':'—','var(--gold)','pontos ÷ (500 × dias ativos)'],['Com 100% ou mais',z.filter(function(b){return val(b)>=100;}).length,'var(--green)','de '+z.length+' '+(fdSh.gran==='S'?'semanas':'meses')]])
+      +'<div class="fd-note">Pontos divididos por 500 vezes os dias ativos.</div>'};
+}
+// 3. dias com meta (também abre por "Missão cumprida")
+function fdShMetas(){
+  var all=fdYearBuckets(fdSh.gran);
+  var ch=fdShBars(all,function(b){return b.meta;},{fmt:function(v){return String(Math.round(v));},min:fdSh.gran==='S'?6:20,col:function(){return '#14d4b4';},
+    tip:function(b,v){return '<b>'+(v||0)+' dias com meta</b> · '+fdBLabel(b)+' · '+b.metaReal+' sem bônus';}});
+  var z=ch.z,m=0,mr=0,a=0;z.forEach(function(b){m+=b.meta;mr+=b.metaReal;a+=b.act;});
+  return {t:'Dias com meta',sub:fdShSub(),tog:'<div class="fd-togs">'+fdGranSeg()+'</div>',
+    body:ch.html+fdShStats([['Metas batidas',m,'#14d4b4','de '+a+' dias ativos'],['Sem bônus',mr,'var(--green)','só tarefas e medalhas'],['Com bônus',m-mr,'var(--gold)','precisaram de deus ou recorde']])
+      +'<div class="fd-note">Cada barra conta os dias com 500 pontos ou mais. "Sem bônus" chegaram a 500 sem o crédito dos deuses e sem o bônus de recorde; "com bônus" só passaram de 500 com eles.</div>'};
+}
+// 4. origem dos pontos (segue o filtro do dashboard)
+function fdShPontos(){
+  var b=fdBounds(fd.per,fd.anchor),cs=fdCatSum(b.clipS,b.e),tasks=CAT_ORDER.reduce(function(a,c){return a+(cs.cats[c]||0);},0);
+  var parts=[['Tarefas',tasks,'var(--accent2)'],['Medalhas do dia',cs.task,'var(--gold)'],['Créditos dos deuses',cs.god,'#ffd23f'],['Bônus de recorde',cs.rec,'#7fb2ff'],['Sprints',cs.sprint,'#14d4b4']];
+  var tot=parts.reduce(function(a,p){return a+p[1];},0)||1;
+  var stack='<div class="fd-stack">'+parts.map(function(p){return '<span style="width:'+(p[1]/tot*100)+'%;background:'+p[2]+'"></span>';}).join('')+'</div>';
+  var rows=parts.map(function(p){return '<div class="fd-lr"><i style="background:'+p[2]+'"></i><span>'+p[0]+'</span><b>'+fdN(p[1])+'</b><em>'+Math.round(p[1]/tot*100)+'%</em></div>';}).join('');
+  var mx=Math.max.apply(null,CAT_ORDER.map(function(c){return cs.cats[c]||0;}).concat([1]));
+  var cats=CAT_ORDER.slice().sort(function(p,q){return (cs.cats[q]||0)-(cs.cats[p]||0);}).map(function(c){var v=cs.cats[c]||0;return '<div class="fd-cat"><span class="fd-catn"><i style="background:'+CATS[c].color+'"></i>'+CATS[c].label.split(' &')[0].split(' Pessoal')[0]+'</span><div style="flex:1">'+fdBar(v/mx*100,CATS[c].color,7)+'</div><b>'+fdK(v)+'</b></div>';}).join('');
+  return {t:'De onde vieram os pontos',sub:b.title+' · '+fdDM(b.clipS)+' a '+fdDM(b.e),
+    body:'<div class="fd-big"><b>'+fdN(tot)+'</b><span>pontos</span></div>'+stack+rows+'<div class="fd-sub2">Tarefas por categoria</div>'+cats+'<div class="fd-note">Esta janela segue o filtro do dashboard. As outras olham sempre 1 ano para trás.</div>'};
+}
+// 5. melhores dias (últimos 12 meses)
+function fdShMelhores(){
+  var C=fdC(),from=gdk(fdAdd(C.today,-364)),list=[];
+  Object.keys(C.days).forEach(function(k){var x=C.days[k];if(k<from||x.off||x.today)return;var c=fdDayCats(k);list.push({k:k,d:x.d,pts:x.pts,real:fdReal(k),god:c.god,rec:c.rec});});
+  var top=function(f){return list.slice().sort(function(a,b){return f(b)-f(a);}).slice(0,5);};
+  var row=function(x,i,v,col,extra){return '<div class="fd-rk"><em>'+(i+1)+'</em><span>'+FD_DW[x.d.getDay()]+' '+fdDM(x.d)+'/'+String(x.d.getFullYear()).slice(2)+(extra?'<i>'+extra+'</i>':'')+'</span><b style="color:'+col+'">'+fdN(v)+'</b></div>';};
+  var a=top(function(x){return x.real;}),b=top(function(x){return x.pts;});
+  return {t:'Melhores dias',sub:'últimos 12 meses · sem contar hoje',
+    body:'<div class="fd-sub2">Top 5 · só produtividade</div><div class="fd-note" style="margin:0">Tarefas e medalhas do dia, sem crédito dos deuses e sem bônus de recorde. É o número que vale para os recordes.</div>'
+      +a.map(function(x,i){return row(x,i,x.real,'var(--gold)');}).join('')
+      +'<div class="fd-sub2">Top 5 · com todos os bônus</div>'
+      +b.map(function(x,i){var ex=[];if(x.god)ex.push('+'+fdN(x.god)+' deuses');if(x.rec)ex.push('+'+fdN(x.rec)+' recorde');return row(x,i,x.pts,'var(--accent2)',ex.join(' · '));}).join('')};
+}
+// 6. arma: só ganho e perda
+function fdShArma(){
+  var C=fdC(),ser=C.ser,wk=fdYearBuckets('S').slice(-52),from=gdk(wk.length?wk[0].s:C.today);
+  var W=Math.min(window.innerWidth,480)-40,H=46,sl=W/Math.max(1,wk.length),up=0,dn=0,mx=1;
+  var gl=wk.map(function(b){var e=fdEvSum(gdk(b.s),gdk(b.e));up+=e.wu;dn+=e.wd;mx=Math.max(mx,e.wu,e.wd);return [e.wu,e.wd];});
+  var s='<svg width="'+W+'" height="'+(H*2+14)+'" style="display:block"><line x1="0" x2="'+W+'" y1="'+H+'" y2="'+H+'" stroke="var(--border2)"/>';
+  gl.forEach(function(g,i){if(g[0])s+='<rect x="'+(i*sl+1)+'" y="'+(H-g[0]/mx*H)+'" width="'+Math.max(1,sl-2)+'" height="'+(g[0]/mx*H)+'" fill="var(--green)"/>';if(g[1])s+='<rect x="'+(i*sl+1)+'" y="'+H+'" width="'+Math.max(1,sl-2)+'" height="'+(g[1]/mx*H)+'" fill="var(--red)"/>';
+    if(i%9===0)s+='<text x="'+(i*sl)+'" y="'+(H*2+12)+'" font-size="9.5" fill="var(--text-dim)" font-family="JetBrains Mono,monospace">'+fdDM(wk[i].s)+'</text>';});
+  s+='</svg>';
+  var ks=Object.keys(ser.days).sort().filter(function(k){return k>=from;}),pts=[],lmx=1;ks.forEach(function(k){lmx=Math.max(lmx,ser.days[k].wl);});
+  ks.forEach(function(k,i){pts.push((i/Math.max(1,ks.length-1)*W).toFixed(1)+','+(64-ser.days[k].wl/lmx*58).toFixed(1));});
+  var line='<svg width="'+W+'" height="68" style="display:block"><polyline points="'+pts.join(' ')+'" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linejoin="round"/></svg>';
+  var swaps=[],prevT=null;var all=Object.keys(ser.days).sort();
+  all.forEach(function(k){var t=fsWeaponName(ser.days[k].wl).replace(' especial','');if(prevT!==null&&t!==prevT&&k>=from)swaps.push({k:k,t:t,up:FS_WPN_NAMES.findIndex(function(x){return x[1]===t;})>FS_WPN_NAMES.findIndex(function(x){return x[1]===prevT;}),wl:ser.days[k].wl});prevT=t;});
+  var li=swaps.slice(-8).reverse().map(function(x){var d=fdD(x.k);return '<div class="fd-lr"><em style="width:44px;text-align:left">'+fdDM(d)+'</em><img src="'+getStreakIcon(x.wl)+'" alt="" style="width:36px;height:22px;object-fit:contain"><span>'+(x.up?'Ganhou ':'Perdeu, voltou para ')+x.t+'</span><b style="color:'+(x.up?'var(--green)':'var(--red)')+'">'+(x.up?'▲':'▼')+'</b></div>';}).join('')||'<div class="fd-note">Nenhuma troca de arma no período.</div>';
+  return {t:'Arma no último ano',sub:'últimas 52 semanas fechadas',
+    body:'<div class="fd-sub2">Níveis ganhos e perdidos por semana</div>'+s+'<div class="fd-cmpfoot"><span style="color:var(--green)">▲ '+up+' níveis</span><span style="color:var(--red)">▼ '+dn+' níveis</span></div>'
+      +'<div class="fd-sub2">Nível da arma</div>'+line+'<div class="fd-sub2">Trocas de arma</div>'+li+'<div class="fd-note">Só ganho e perda. Semana sem mudança fica vazia.</div>'};
+}
+// 7. deuses: maior deus de cada mês (12 meses, o atual em cima)
+function fdShDeuses(){
+  var C=fdC(),ser=C.ser,t=C.today,rows='';
+  for(var m=0;m<12;m++){var s=new Date(t.getFullYear(),t.getMonth()-m,1),e=new Date(s.getFullYear(),s.getMonth()+1,0),a=gdk(s),z=gdk(e),mx=0;
+    Object.keys(ser.days).forEach(function(k){if(k<a||k>z)return;var x=ser.days[k];if(x.t==='off')return;mx=Math.max(mx,Math.floor(x.run/5));});
+    var n=Math.min(mx,6),ic='';for(var j=0;j<n;j++)ic+=fsAchIcon(FD_GODS[j][0],24);
+    rows+='<div class="fd-lr"><span style="width:62px;flex:none;color:'+(n?'var(--text)':'var(--text-dim)')+'">'+FD_MN[s.getMonth()]+' '+String(s.getFullYear()).slice(2)+(m===0?'<i style="display:block;font-style:normal;font-size:10px;color:var(--text-dim)">em curso</i>':'')+'</span><div style="flex:1;display:flex;gap:4px;flex-wrap:wrap">'+(ic||'<span style="font-size:11px;color:var(--text-dim)">nenhum</span>')+'</div><em style="width:auto">'+(n?FD_GODS[n-1][1]:'')+'</em></div>';}
+  return {t:'Deuses por mês',sub:'últimos 12 meses',body:rows+'<div class="fd-note">Ao lado de cada mês, o maior deus que a sequência alcançou em algum dia daquele mês, com todos os anteriores. Não importa quando a sequência começou.</div>'};
+}
+// 8. pontos de recorde
+function fdShRecordes(){
+  var all=fdYearBuckets(fdSh.gran);
+  var ch=fdShBars(all,function(b){return b.rec;},{fmt:function(v){return String(Math.round(v));},min:50,col:function(b){return b.hasAno?'#2f5fbf':'#7fb2ff';},
+    tip:function(b,v){return '<b>'+fdN(v||0)+' pts de recorde</b> · '+fdBLabel(b);}});
+  var det='';
+  if(fdSh.sel!=null&&ch.z[fdSh.sel]){var b=ch.z[fdSh.sel];
+    det='<div class="fd-box"><div class="fd-sub2" style="margin:0">'+fdBLabel(b).charAt(0).toUpperCase()+fdBLabel(b).slice(1)+' · '+fdN(b.rec)+' pts</div>'
+      +[['sem','Recorde da semana'],['mes','Recorde do mês'],['ano','Recorde do ano'],['rec','Recorde histórico']].map(function(x){return '<div class="fd-lr">'+fsAchIcon(x[0],22,b.recBy[x[0]]?'on':'off')+'<span>'+x[1]+'</span><em>×'+b.recBy[x[0]]+'</em><b>'+fdN(b.recPts[x[0]])+'</b></div>';}).join('')+'</div>';}
+  var tot=0,cnt={sem:0,mes:0,ano:0,rec:0};ch.z.forEach(function(b){tot+=b.rec;FD_RECS.forEach(function(id){cnt[id]+=b.recBy[id];});});
+  return {t:'Pontos de recorde',sub:fdShSub(),tog:'<div class="fd-togs">'+fdGranSeg()+'</div>',
+    body:'<div class="fd-leg"><span><i style="background:#7fb2ff;height:8px"></i>recordes</span><span><i style="background:#2f5fbf;height:8px"></i>com recorde do ano ou histórico</span></div>'+ch.html+(det||'<div class="fd-note">Toque numa barra para ver de que recorde vieram os pontos.</div>')
+      +fdShStats([['No período',fdN(tot),'#7fb2ff','pontos de recorde'],['Recordes',cnt.sem+cnt.mes+cnt.ano+cnt.rec,'var(--text)',cnt.sem+' sem · '+cnt.mes+' mês · '+cnt.ano+' ano · '+cnt.rec+' hist.']])};
+}
+// 9. patente (direção a escolher; provisório: lista das mudanças)
+function fdShPatente(){
+  var C=fdC(),from=gdk(fdAdd(fsMondayOf(C.today),-364)),ev=fsPatenteEvents().filter(function(e){return e.k>=from;}),up=0,dn=0;
+  ev.forEach(function(e){if(e.dir==='up')up+=e.n;else dn+=e.n;});
+  var pi=function(r){return r>=0?'<img src="'+PATENTES_DATA[r].img+'" alt="" style="width:28px;height:28px;object-fit:contain">':'<div class="fd-empty" style="width:28px;height:28px;flex:none">—</div>';};
+  var li=ev.slice().reverse().map(function(e){var from_=e.dir==='up'?e.to-e.n:e.to+e.n;return '<div class="fd-lr"><em style="width:44px;text-align:left">'+fdDM(fdD(e.k))+'</em>'+pi(from_)+'<b style="color:'+(e.dir==='up'?'var(--green)':'var(--red)')+'">'+(e.dir==='up'?'▲':'▼')+'</b>'+pi(e.to)+'<span>'+(from_>=0?PATENTES_DATA[from_].abbrev:'—')+' → '+(e.to>=0?PATENTES_DATA[e.to].abbrev:'sem patente')+'</span></div>';}).join('')||'<div class="fd-note">Nenhuma mudança de patente no último ano.</div>';
+  return {t:'Patente no último ano',sub:'52 semanas',body:'<div class="fd-cmpfoot"><span style="color:var(--green)">▲ '+up+' promoções</span><span style="color:var(--red)">▼ '+dn+' rebaixamentos</span></div>'+li};
+}
+
 // ── legenda dos ícones (rodapé) ──
 function fdLegendCard(){
   var it=function(k,n,d){return '<div class="fd-lg">'+fsAchIcon(k,26)+'<div><b>'+n+'</b><span>'+d+'</span></div></div>';};
@@ -4178,7 +4382,8 @@ function fdEventsCard(b,ref){
   function spark(fn,col){var v=cs.map(fn),mx=Math.max.apply(null,v.concat([1]));
     return '<div class="fd-spark">'+v.map(function(x){return '<span style="height:'+(x?Math.max(2,Math.round(x/mx*18)):1)+'px;background:'+(x?col:'var(--surface3)')+'"></span>';}).join('')+'</div>';}
   var pat=PATENTES_DATA[Math.max(0,loadPatente().rank)];
-  function tile(icon,t,main,sub,prev,fn,col){return '<div class="fd-ev"><div class="fd-ev-h">'+icon+'<span>'+t+'</span></div><div class="fd-ev-v">'+main+(sub||'')+'</div>'+(prev?'<div class="fd-ev-p">'+prev+'</div>':'')+spark(fn,col)+'</div>';}
+  var TK={'Patente':'patente','Arma':'arma','Deuses':'deuses','Missão cumprida':'metas','Recordes':'recordes'};
+  function tile(icon,t,main,sub,prev,fn,col){return '<div class="fd-ev'+(TK[t]?' fd-tap" role="button" onclick="fdShOpen(\''+TK[t]+'\')':'')+'"><div class="fd-ev-h">'+icon+'<span>'+t+'</span></div><div class="fd-ev-v">'+main+(sub||'')+'</div>'+(prev?'<div class="fd-ev-p">'+prev+'</div>':'')+spark(fn,col)+'</div>';}
   var big=function(v,c){return '<b style="color:'+c+'">'+v+'</b>';},small=function(v,c){return '<i style="color:'+c+'">'+v+'</i>';};
   var pv=function(x){return R?(ref.label+': '+x):'';};
   var g='<div class="fd-evg">'
