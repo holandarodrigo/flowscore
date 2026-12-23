@@ -4376,7 +4376,7 @@ function fdShPatente(){
   var inY=ev.filter(function(e){return e.k>=from;}),up=0,dn=0;inY.forEach(function(e){if(e.dir==='up')up+=e.n;else dn+=e.n;});
   var best=Math.max.apply(null,ranks);
   var pim=function(r,sz){return r>=0?'<img src="'+PATENTES_DATA[r].img+'" alt="'+PATENTES_DATA[r].abbrev+'" style="width:'+sz+'px;height:'+sz+'px;object-fit:contain;flex:none">':'<div class="fd-empty" style="width:'+sz+'px;height:'+sz+'px;flex:none">—</div>';};
-  var ab=function(r){return r>=0?PATENTES_DATA[r].abbrev:'—';};
+  var ab=function(r){return r>=0?PATENTES_DATA[r].abbrev:'sem patente';};
   // cabeçalho (C)
   var head='<div class="fd-phero">'+pim(cur,52)+'<div><span>hoje</span><b>'+(cur>=0?ab(cur):'Sem patente')+'</b><i>'+(cur>=0?PATENTES_DATA[cur].name:'')+'</i></div>'
     +'<div class="fd-pbest">'+pim(best,34)+'<span>maior: '+ab(best)+'</span></div></div>';
