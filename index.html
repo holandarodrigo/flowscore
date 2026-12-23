@@ -8777,12 +8777,17 @@ function selecionarBusca(key){
 // ═══════════════════════════════════════════════
 // Correção única: recalcula o bônus de recorde de todos os dias com a regra revisada
 // (recorde vale se o dia superou os dias ANTERIORES; perde se o próprio dia caiu).
+// Tempo mínimo de histórico para recorde valer (regra de 23/12): semana depois de 3 semanas completas (seg–dom)
+// desde o início do app; mês depois de 1 mês; ano depois de 2 meses; histórico depois de 3 meses.
+function fsRecMin(){const S=new Date(PROJECT_START);S.setHours(0,0,0,0);const m0=new Date(S);m0.setDate(S.getDate()+((8-S.getDay())%7));
+  const sem=new Date(m0);sem.setDate(m0.getDate()+21);const plus=function(n){return new Date(S.getFullYear(),S.getMonth()+n,S.getDate());};
+  return {sem:gdk(sem),mes:gdk(plus(1)),ano:gdk(plus(2)),rec:gdk(plus(3))};}
 function recordBonusReconcileAll(flag,fromK,force){
   flag=flag||'fs_recfix_v2';
   if(!force&&localStorage.getItem(flag))return 0;
   const H=loadHistory(),keys=Object.keys(H).sort();
   const sc=k=>{const v=H[k];return v?(v.recordScore!=null?v.recordScore:v.pts)||0:0;};
-  let changed=0;
+  let changed=0;const RMIN=fsRecMin(),MS=loadMedalsStore();let msCh=false;
   keys.forEach(function(k){
     if(fromK&&k<fromK)return;
     const d=new Date(k+'T00:00:00'),st=loadStateFor(d);
@@ -8797,9 +8802,11 @@ function recordBonusReconcileAll(flag,fromK,force){
     const pav={rec:0,ano:av(keys.filter(x=>x.startsWith(pyK))),mes:av(keys.filter(x=>x.startsWith(pmK))),sem:av(keys.filter(x=>x>=pwsK&&x<=pweK))};
     let pts=0;const RB=recordBonusTable(k);
     Object.keys(RB).forEach(function(m){
-      const ok=dp>0&&dp>Math.max(0,...per[m].map(sc))&&dp>pav[m];
+      const ok=k>=RMIN[m]&&dp>0&&dp>Math.max(0,...per[m].map(sc))&&dp>pav[m];
       const fk='fs_recbonus_'+k+'_'+m;
       if(ok){pts+=RB[m];localStorage.setItem(fk,'1');}else localStorage.removeItem(fk);
+      const ml=MS[k]||[],has=ml.indexOf(m)>=0;
+      if(ok&&!has){MS[k]=ml.concat([m]);msCh=true;}else if(!ok&&has){MS[k]=ml.filter(x=>x!==m);msCh=true;}
     });
     if((st.recordPts||0)!==pts){
       st.recordPts=pts;
@@ -8807,6 +8814,7 @@ function recordBonusReconcileAll(flag,fromK,force){
       saveStateFor(d,s2);persistHistory(d,s2);changed++;
     }
   });
+  if(msCh)saveMedalsStore(MS);
   if(!force)localStorage.setItem(flag,'1');
   return changed;
 }
@@ -9216,7 +9224,8 @@ function evalAndAwardMedals(){
     const a=gdk(mon),b=gdk(sun);return avgOf(allKeys.filter(k=>k>=a&&k<=b));
   }
   const PAVG={rec:0,ano:prevAvg('ano'),mes:prevAvg('mes'),sem:prevAvg('sem')};
-  function holdsRecord(keys,mid){ return dayPts>0 && dayPts>maxOther(keys) && dayPts>PAVG[mid]; }
+  const RMIN=fsRecMin();
+  function holdsRecord(keys,mid){ return dateKey>=RMIN[mid] && dayPts>0 && dayPts>maxOther(keys) && dayPts>PAVG[mid]; }
 
   const yr=dateKey.substring(0,4);
   const moK=dateKey.substring(0,7);
