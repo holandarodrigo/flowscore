@@ -843,9 +843,11 @@ if (_auth) _auth.onAuthStateChanged(async user => {
 .fd-seg button.on{background:var(--accent);color:#fff;box-shadow:0 2px 10px var(--accent-glow)}
 .fd-seg.sm{border-radius:8px}.fd-seg.sm button{font-size:12px;padding:4px 10px;flex:none;border-radius:6px}
 .fd-pbar{position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0 10px;margin-top:-8px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
-.fd-prow{display:flex;align-items:center;gap:6px}.fd-prow>span{width:62px;flex:none;font-size:10.5px;color:var(--text-dim)}
+.fd-prow{display:flex;align-items:center;gap:6px}.fd-prow>.fd-pgrp{display:flex;flex-direction:column;gap:2px;width:62px;flex:none;background:var(--surface2);border-radius:8px;padding:2px}
+.fd-prow .fd-pgrp button{flex:1;height:14px!important;border:none!important;border-radius:6px!important;background:transparent!important;color:var(--text-dim)!important;font:700 10.5px 'Space Grotesk',sans-serif!important;padding:0!important;cursor:pointer}
+.fd-prow .fd-pgrp button.on{background:var(--surface3)!important;color:#fff!important}
 .fd-prow>div{flex:1;display:flex;gap:4px;min-width:0}
-.fd-prow button{flex:1;height:26px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text3);font:600 12px 'Space Grotesk',sans-serif;padding:0 2px;white-space:nowrap;cursor:pointer}
+.fd-prow button{flex:1;height:32px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text3);font:600 12px 'Space Grotesk',sans-serif;padding:0 2px;white-space:nowrap;cursor:pointer}
 .fd-prow button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .fd-pnav{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .fd-circ{width:32px;height:32px;border-radius:50%;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);font-size:18px;line-height:1;cursor:pointer;flex:none}
@@ -2134,16 +2136,7 @@ function toggleSundayMode(){
   sundayProductiveMode=!sundayProductiveMode;
   saveSundayMode(sundayProductiveMode);
 
-  // Ao desativar: remover todas as entradas de domingos do histórico
-  if(!sundayProductiveMode){
-    const h=loadHistory();
-    let changed=false;
-    Object.keys(h).forEach(k=>{
-      const d=new Date(k+'T00:00:00');
-      if(d.getDay()===0){delete h[k];changed=true;}
-    });
-    if(changed)saveHistory(h);
-  }
+  // Ao desativar, o histórico dos domingos fica guardado (antes era apagado); volta a contar ao reativar.
 
   // Update button UI
   const btn=document.getElementById('sundayModeBtn');
@@ -3607,13 +3600,13 @@ var fd={per:'year',anchor:null,gran:'S',cmp:false,cmpMode:'acc',ref:'prev',refSt
 var fdCache=null;
 
 function fdLoad(){
-  try{var s=JSON.parse(localStorage.getItem(FD_KEY)||'null');if(s){['per','anchor','gran','cmp','cmpMode','ref','refStart','catMode','catHi','open','zoom'].forEach(function(k){if(s[k]!==undefined)fd[k]=s[k];});}}catch(e){}
+  try{var s=JSON.parse(localStorage.getItem(FD_KEY)||'null');if(s){['per','lastRoll','lastCal','anchor','gran','cmp','cmpMode','ref','refStart','catMode','catHi','open','zoom'].forEach(function(k){if(s[k]!==undefined)fd[k]=s[k];});}}catch(e){}
   if(FD_PERS.indexOf(fd.per)<0)fd.per='year';
   if(['D','S','M','T','A'].indexOf(fd.gran)<0)fd.gran='S';
   fd.open=fd.open||{};fd.zoom=fd.zoom||{};
 }
 function fdSave(){
-  try{localStorage.setItem(FD_KEY,JSON.stringify({per:fd.per,anchor:fd.anchor,gran:fd.gran,cmp:fd.cmp,cmpMode:fd.cmpMode,ref:fd.ref,refStart:fd.refStart,catMode:fd.catMode,catHi:fd.catHi,open:fd.open,zoom:fd.zoom}));}catch(e){}
+  try{localStorage.setItem(FD_KEY,JSON.stringify({per:fd.per,lastRoll:fd.lastRoll,lastCal:fd.lastCal,anchor:fd.anchor,gran:fd.gran,cmp:fd.cmp,cmpMode:fd.cmpMode,ref:fd.ref,refStart:fd.refStart,catMode:fd.catMode,catHi:fd.catHi,open:fd.open,zoom:fd.zoom}));}catch(e){}
 }
 // ── datas ──
 function fdD(k){return new Date(k+'T00:00:00');}
@@ -3751,7 +3744,9 @@ function fdShift(dir){
   if(dir<0&&b.s<=fdStart())return;
   fd.anchor=gdk(a)===gdk(today)?null:gdk(a);fd.sel=null;fd.hold=null;fdSave();renderDashboard();
 }
+function fdSetGrp(gp){var roll=!!fdRollN(fd.per);if((gp==='roll')===roll)return;fdSetPer(gp==='roll'?(fd.lastRoll||'30d'):(fd.lastCal||'year'));}
 function fdSetPer(p){
+  if(fdRollN(p))fd.lastRoll=p;else fd.lastCal=p;
   fd.per=p;fd.anchor=null;fd.sel=null;fd.hold=null;
   fd.gran=fdRollN(p)?(fdRollN(p)<=90?'D':'S'):{week:'D',month:'D',qtr:'S',sem:'S',year:'S',all:'M'}[p];
   if(p==='all')fd.cmp=false;
@@ -3898,8 +3893,9 @@ function fdPeriodBar(b,ref){
   var sub=(b.clipS<=b.e?fdDM(b.clipS)+' a '+fdDM(b.e)+' · ':'')+st.act+' dias ativos'+(st.off?' · '+st.off+' folga'+(st.off>1?'s':''):'');
   var nav=fd.per!=='all';
   var canNext=nav&&b.e<(fdRollN(fd.per)?fdAdd(todayBrasilia(),-1):todayBrasilia()),canPrev=nav&&b.s>fdStart();
-  var chipRow=function(lbl,items){return '<div class="fd-prow"><span>'+lbl+'</span><div role="group" aria-label="'+lbl+'">'+items.map(function(x){var on=x[0]===fd.per;return '<button class="'+(on?'on':'')+'" aria-pressed="'+on+'" onclick="fdSetPer(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div></div>';};
-  var h='<div class="fd-pbar">'+chipRow('últimos',FD_ROLL)+chipRow('calendário',FD_CAL)
+  var roll=!!fdRollN(fd.per),items=roll?FD_ROLL:FD_CAL;
+  var tog='<div class="fd-pgrp" role="group" aria-label="Tipo de período">'+[['roll','Últimos',roll],['cal','Período',!roll]].map(function(x){return '<button class="'+(x[2]?'on':'')+'" aria-pressed="'+x[2]+'" onclick="fdSetGrp(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div>';
+  var h='<div class="fd-pbar"><div class="fd-prow">'+tog+'<div role="group" aria-label="'+(roll?'Últimos dias':'Período do calendário')+'">'+items.map(function(x){var on=x[0]===fd.per;return '<button class="'+(on?'on':'')+'" aria-pressed="'+on+'" onclick="fdSetPer(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div></div>'
     +'<div class="fd-pnav">'+(nav?'<button class="fd-circ" onclick="fdShift(-1)" aria-label="Período anterior"'+(canPrev?'':' disabled')+'>‹</button>':'<span></span>')
     +'<div class="fd-ptitle"><b>'+(fd.cmp&&ref?'<span class="fd-dim">'+ref.label.charAt(0).toUpperCase()+ref.label.slice(1)+' × </span>':'')+b.title+'</b><span>'+sub+'</span></div>'
     +(nav?'<button class="fd-circ" onclick="fdShift(1)" aria-label="Próximo período"'+(canNext?'':' disabled')+'>›</button>':'<span></span>')+'</div></div>';
