@@ -971,6 +971,25 @@ if (_auth) _auth.onAuthStateChanged(async user => {
 .fd-pcard>b{font-size:11px}.fd-pcard.up>b{color:var(--green)}.fd-pcard.dn>b{color:var(--red)}
 .fd-pcard>span{flex:1;font-size:12.5px;white-space:nowrap}.fd-pcard small{font-size:10px;color:var(--text-dim)}
 .fd-tap{cursor:pointer}.fd-tap:active{opacity:.7}
+/* Animações especiais: arma, deuses, patente */
+.fs-sp{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;background:rgba(3,4,10,.86);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fs-sp.loss{background:rgba(10,3,4,.9)}
+.fs-sp-glow{position:absolute;width:480px;height:480px;border-radius:50%;background:radial-gradient(circle,var(--c) 0,transparent 62%);opacity:0;top:50%;left:50%;margin:-290px 0 0 -240px;pointer-events:none}
+.fs-sp-rays{position:absolute;width:900px;height:900px;top:50%;left:50%;margin:-500px 0 0 -450px;background:repeating-conic-gradient(from 0deg,var(--c) 0 6deg,transparent 6deg 22deg);opacity:.13;-webkit-mask:radial-gradient(circle,#000 0,transparent 55%);mask:radial-gradient(circle,#000 0,transparent 55%);pointer-events:none}
+.fs-sp-kick{position:relative;font:700 15px 'Barlow Condensed',sans-serif;letter-spacing:3px;color:var(--c);opacity:0}
+.fs-sp-stage{position:relative;width:200px;height:170px;margin:8px 0 6px}
+.fs-sp-stage>.fs-sp-a,.fs-sp-stage>.fs-sp-b{position:absolute;left:50%;top:50%;width:140px;height:140px;margin:-70px 0 0 -70px;object-fit:contain;opacity:0;display:block}
+.fs-sp-stage>div.fs-sp-a,.fs-sp-stage>div.fs-sp-b{width:124px;height:124px;margin:-62px 0 0 -62px}
+.fs-sp-stage>div svg{width:100%;height:100%}
+.fs-sp-ring{position:absolute;left:50%;top:50%;width:160px;height:160px;margin:-80px 0 0 -80px;opacity:0}
+.fs-sp-arrow{position:absolute;right:4px;top:4px;font:700 42px/1 sans-serif;color:var(--c);opacity:0}
+.fs-sp-t{position:relative;font-family:'Bebas Neue',sans-serif;font-size:40px;line-height:1;letter-spacing:2px;color:#fff;text-shadow:0 0 20px var(--c);padding:0 16px;opacity:0}
+.fs-sp-s{position:relative;font:700 13px/1.45 'JetBrains Mono',monospace;color:var(--c);margin-top:8px;padding:0 24px;max-width:420px;opacity:0}
+.fs-sp-lv{position:relative;width:190px;height:8px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:16px;overflow:hidden;opacity:0}
+.fs-sp-lv i{display:block;height:100%;background:var(--c);border-radius:4px}
+.fs-sp-hint{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom,0px));font:500 12px Inter,sans-serif;color:rgba(255,255,255,.45);opacity:0}
+.fs-sp-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.fs-sp-cf{position:absolute;width:8px;height:12px;border-radius:2px;top:44%;left:50%;pointer-events:none}
 </style>
 <body>
 <div id="splash"><img id="spPhoto" class="sp-photo" alt=""><img id="spLogo" class="sp-logo" src="img/logo_flowscore.webp" alt="FlowScore"><div class="sp-bar"><i></i></div></div>
@@ -2548,7 +2567,7 @@ function savePatenteV2(v){localStorage.setItem('fs_patente_v2',JSON.stringify(v)
 function patenteWeekStats(mon){
   const h=loadHistory(),today=todayBrasilia(),tk=gdk(today);
   const tState=isViewingToday()?state:loadStateFor(today);
-  let pts=0,active=0,future=0;
+  let pts=0,active=0,future=0,promoK=null;
   for(let i=0;i<7;i++){
     const d=new Date(mon);d.setDate(mon.getDate()+i);
     if(d.getDay()===0&&!sundayProductiveMode)continue;
@@ -2558,17 +2577,20 @@ function patenteWeekStats(mon){
     if(off)continue;
     active++;
     pts+=isT?totalPtsFor(tState):((h[k]&&h[k].pts)||0);
+    if(!promoK&&pts>=PATENTE_PROMO_PTS)promoK=k;
   }
   const end=new Date(mon);end.setDate(mon.getDate()+6);
-  return {monK:gdk(mon),endK:gdk(end),pts:pts,active:active,future:future,keep:active*PATENTE_KEEP_PER_DAY};
+  return {monK:gdk(mon),endK:gdk(end),pts:pts,active:active,future:future,keep:active*PATENTE_KEEP_PER_DAY,promoK:promoK};
 }
 // Refaz a patente semana a semana desde a migração (edições em dias passados entram no cálculo)
 function patenteReplay(){
   const v=loadPatenteV2(),curMon=fsMondayOf(todayBrasilia());
   let r=v.baseRank,lastDir=v.baseDir;const weeks=[];
   const m=new Date((v.start||PATENTE_V2_START)+'T00:00:00');
-  while(m<curMon){
-    const st=patenteWeekStats(m),before=r;
+  while(m<=curMon){
+    const st=patenteWeekStats(m),before=r,open=m>=curMon;
+    // Semana em andamento: só a promoção vale na hora (ao chegar a 2.500). Manter/cair só quando a semana fecha.
+    if(open){if(st.pts<PATENTE_PROMO_PTS)break;st.open=true;}
     if(st.pts>=PATENTE_PROMO_PTS){st.result='up';r=Math.min(PATENTE_MAX_RANK,r+1);}
     else if(st.pts<st.keep){st.result='down';r=Math.max(-1,r-1);}
     else st.result='keep';
@@ -2584,22 +2606,32 @@ function updatePatenteWeekly(announce){
   p.rank=rp.rank;p.lastChangeDir=rp.lastDir;p.rule='weekly';
   savePatente(p);
   if(announce){
-    const v=loadPatenteV2(),last=rp.weeks[rp.weeks.length-1];
+    const v=loadPatenteV2(),closed=rp.weeks.filter(function(w){return !w.open;}),last=closed[closed.length-1];
     if(last&&v.announcedWeek!==last.monK){
       let prevRank=rp.base;
-      rp.weeks.forEach(function(w){if(v.announcedWeek&&w.monK<=v.announcedWeek)prevRank=w.rank;});
-      v.announcedWeek=last.monK;savePatenteV2(v);
-      const r=rp.rank,d=r>=0?PATENTES_DATA[r]:null;
+      closed.forEach(function(w){if(v.announcedWeek&&w.monK<=v.announcedWeek)prevRank=w.rank;});
+      const r=last.rank,d=r>=0?PATENTES_DATA[r]:null,pd=prevRank>=0?PATENTES_DATA[prevRank]:null;
       const sub=fsFmtN(last.pts)+' pts na semana';
-      const badge=d?'<img src="'+d.img+'" alt="" style="width:26px;height:26px;object-fit:contain">':'';
+      const mark=function(){const v2=loadPatenteV2();v2.announcedWeek=last.monK;savePatenteV2(v2);};
       try{
-        if(r>prevRank)celebrateMedal('','Promovido · '+d.abbrev,d.name+' · '+sub,badge);
-        else if(r<prevRank)celebrateMedal('',d?'Rebaixado · '+d.abbrev:'Sem patente',(d?d.name+' · ':'')+sub,badge);
-        else showToast('Patente mantida'+(d?': '+d.abbrev:'')+' · '+sub,'');
+        if(r>prevRank&&v.promoAnnWeek===last.monK)mark(); // promoção já celebrada na hora
+        else if(r>prevRank)fsSpecialCeleb({type:'patente',kick:'PROMOVIDO',title:d.abbrev+' · '+d.name,sub:sub,from:pd?pd.img:'',to:d.img,onDone:mark});
+        else if(r<prevRank)fsSpecialCeleb({type:'patente',loss:true,kick:'REBAIXADO',title:d?d.abbrev+' · '+d.name:'Sem patente',sub:fsFmtN(last.pts)+' pts · mínimo para manter '+fsFmtN(last.keep),from:pd?pd.img:'',to:d?d.img:'',onDone:mark});
+        else{mark();showToast('Patente mantida'+(d?': '+d.abbrev:'')+' · '+sub,'');}
       }catch(e){}
     }
   }
   return rp;
+}
+// Promoção na hora: a tarefa que faz a semana em andamento chegar a 2.500 pts sobe a patente e anima
+function fsPatentePromoAnnounce(){
+  const rp=updatePatenteWeekly(false),w=rp.weeks[rp.weeks.length-1];
+  if(!w||!w.open||w.result!=='up')return;
+  const v=loadPatenteV2();if(v.promoAnnWeek===w.monK)return;
+  v.promoAnnWeek=w.monK;savePatenteV2(v);
+  const d=PATENTES_DATA[w.rank],pd=w.rankBefore>=0?PATENTES_DATA[w.rankBefore]:null;
+  if(!d||w.rank===w.rankBefore)return;
+  fsSpecialCeleb({type:'patente',kick:'PROMOVIDO',title:d.abbrev+' · '+d.name,sub:fsFmtN(PATENTE_PROMO_PTS)+' pts na semana',from:pd?pd.img:'',to:d.img});
 }
 // Compatibilidade: chamadas antigas passam a usar a regra semanal
 function updatePatenteFromStreak(){return updatePatenteWeekly(false);}
@@ -2730,7 +2762,7 @@ function fsWeaponUpAnnounce(){
   if(localStorage.getItem('fs_wpn_up_ann')===tk)return;
   localStorage.setItem('fs_wpn_up_ann',tk);
   const nm=fsWeaponName(x.wl);
-  if(getStreakIcon(x.wl)!==getStreakIcon(x.wb))celebrateMedal('','Nova arma: '+nm,'nível '+x.wl+' de '+WEAPON_MAX,fsWeaponBadge(x.wl));
+  if(getStreakIcon(x.wl)!==getStreakIcon(x.wb))fsSpecialCeleb({type:'weapon',kick:'NOVA ARMA',title:nm,sub:'nível '+x.wl+' de '+WEAPON_MAX+' · munição '+getStreakAmmo(x.wl)+'/5',from:getStreakIcon(x.wb),to:getStreakIcon(x.wl),lv:[x.wb/WEAPON_MAX,x.wl/WEAPON_MAX]});
   else showToast('Arma subiu: '+nm+' · nível '+x.wl+' · munição '+getStreakAmmo(x.wl)+'/5','bonus',fsWeaponBadge(x.wl).replace(/26px/g,'22px'));
 }
 // Avisos na primeira abertura: queda de arma, sequência quebrada (deus perdido) e escudo usado
@@ -2745,13 +2777,13 @@ function fsBootAnnouncements(){
   // deus perdido (sequência quebrou sem escudo)
   const lo=pend('fs_god_loss_ann',function(x){return x.t==='miss'&&x.prev>=5;});
   if(lo.length){const k=lo[lo.length-1],x=ser.days[k],tier=Math.floor(x.prev/5),sm=getStreakMilestone(tier);
-    localStorage.setItem('fs_god_loss_ann',k);
-    celebrateMedal('','Sequência quebrada',sm.label+' perdido · '+x.prev+' dias · '+dm(k),fsAchIcon(sm.isOlympus?'sol':sm.id,26,'off'));}
+    const gid=sm.isOlympus?'sol':sm.id;
+    fsSpecialCeleb({type:'god',loss:true,kick:'SEQUÊNCIA QUEBRADA',title:sm.label.replace(' Streak','')+' perdido',sub:x.prev+' dias · quebrou em '+dm(k),icon:fsAchIcon(gid,120),iconOff:fsAchIcon(gid,120,'off'),onDone:function(){localStorage.setItem('fs_god_loss_ann',k);}});}
   // arma rebaixada (4º dia ativo sem meta)
   const dr=pend('fs_wpn_down_ann',function(x){return x.wdrop;});
   if(dr.length){const k=dr[dr.length-1],x=ser.days[k];
-    localStorage.setItem('fs_wpn_down_ann',k);
-    celebrateMedal('','Arma rebaixada',fsWeaponName(x.wl)+' · nível '+x.wl+(dr.length>1?' · '+dr.length+' quedas':'')+' · '+WEAPON_DROP_DAYS+' dias sem meta',fsWeaponBadge(x.wl,true));}
+    const w0=ser.days[dr[0]].wl+1;
+    fsSpecialCeleb({type:'weapon',loss:true,kick:'ARMA REBAIXADA',title:fsWeaponName(x.wl),sub:'nível '+x.wl+' de '+WEAPON_MAX+(dr.length>1?' · '+dr.length+' quedas':'')+' · '+WEAPON_DROP_DAYS+' dias ativos sem meta',from:getStreakIcon(w0),to:getStreakIcon(x.wl),lv:[w0/WEAPON_MAX,x.wl/WEAPON_MAX],onDone:function(){localStorage.setItem('fs_wpn_down_ann',k);}});}
 }
 
 // Which streak milestone tiers have been earned for a given streak count
@@ -2884,10 +2916,11 @@ function streakEngineRun(){
     if(localStorage.getItem('fs_god_ann')!==annKey){
       localStorage.setItem('fs_god_ann',annKey);
       const sm=getStreakMilestone(annTier,todayK),iid=sm.isOlympus?'sol':sm.id;
-      try{celebrateMedal('',sm.label,'+'+sm.bonus+' pts no próximo dia ativo',fsAchIcon(iid,26));}catch(e){}
+      try{fsSpecialCeleb({type:'god',kick:'SEQUÊNCIA DOS DEUSES',title:sm.label,sub:sm.days+' dias seguidos · +'+sm.bonus+' pts no próximo dia ativo',icon:fsAchIcon(iid,120)});}catch(e){}
     }
   }
   try{fsWeaponUpAnnounce();}catch(e){console.warn('arma',e);}
+  try{fsPatentePromoAnnounce();}catch(e){console.warn('patente',e);}
 }
 function syncStreakAndHistory(){streakEngineRun();}
 
@@ -3679,7 +3712,7 @@ function fsPatenteEvents(){
   try{
     var rp=patenteReplay();prevRank=rp.base;
     rp.weeks.forEach(function(w){
-      if(w.rank!==w.rankBefore){var ev=gdk(fdAdd(fdD(w.endK),1));out.push({k:ev,dir:w.rank>w.rankBefore?'up':'down',n:Math.abs(w.rank-w.rankBefore),to:w.rank});}
+      if(w.rank!==w.rankBefore){var ev=(w.rank>w.rankBefore&&w.promoK)?w.promoK:gdk(fdAdd(fdD(w.endK),1));out.push({k:ev,dir:w.rank>w.rankBefore?'up':'down',n:Math.abs(w.rank-w.rankBefore),to:w.rank});}
     });
   }catch(e){}
   return out;
@@ -6159,17 +6192,47 @@ function showToast(msg,type='',iconHtml){
   setTimeout(()=>{el.style.animation='toastOut .3s forwards';setTimeout(()=>el.remove(),300)},3500);
 }
 
-// Fila de celebrações — toca uma de cada vez, sem atropelar
-let _celebQueue=[];
-let _celebActive=false;
+// Fila de celebrações — toca uma de cada vez, sem atropelar.
+// Medalhas comuns primeiro; depois as especiais (arma → deuses → patente, a patente sempre por último).
+// Especiais só tocam depois que a abertura some; perdas esperam mais 1,2 s para o app terminar de aparecer e vêm antes dos ganhos.
+const FS_CELEB={cm:{hold:1300,out:320},g:{in:450,hold:3200,out:500},l:{wait:1200,in:450,hold:3400,out:500},gap:400,skip:1500};
+let _celebQueue=[],_specQueue=[],_celebActive=false,_celebKick=null,_celebPoll=null,_celebSeq=0,_splashGoneAt=0;
 function celebrateMedal(emoji,label,sub,badgeHtml){
   _celebQueue.push({emoji:emoji,label:label,sub:sub,badge:badgeHtml});
-  if(!_celebActive)_processCelebQueue();
+  _celebSchedule();
+}
+// o: {type:'weapon'|'god'|'patente', loss, kick, title, sub, from, to (imagens), icon, iconOff (svg), lv:[de,para] 0–1, onDone}
+function fsSpecialCeleb(o){
+  o.prio={weapon:1,god:2,patente:3}[o.type]||9;o.seq=_celebSeq++;
+  _specQueue.push(o);_celebSchedule();
+}
+function _celebSchedule(){
+  if(_celebActive||_celebKick)return;
+  _celebKick=setTimeout(function(){_celebKick=null;_processCelebQueue();},0); // junta tudo que chegou no mesmo toque antes de ordenar
+}
+function _celebNext(){
+  const wait=_celebQueue.length?0:(_specQueue.length?FS_CELEB.gap:0);
+  setTimeout(function(){_celebActive=false;_processCelebQueue();},wait);
 }
 function _processCelebQueue(){
-  if(_celebQueue.length===0){_celebActive=false;return;}
-  _celebActive=true;
-  const item=_celebQueue.shift();
+  if(_celebActive)return;
+  if(!_celebQueue.length&&!_specQueue.length)return;
+  if(document.getElementById('splash')){ // nada toca por baixo da abertura
+    if(!_celebPoll)_celebPoll=setTimeout(function(){_celebPoll=null;_processCelebQueue();},150);
+    return;
+  }
+  if(!_splashGoneAt)_splashGoneAt=performance.now();
+  if(_celebQueue.length){_celebActive=true;_playCommonCeleb(_celebQueue.shift(),_celebNext);return;}
+  _specQueue.sort(function(a,b){return (b.loss?1:0)-(a.loss?1:0)||a.prio-b.prio||a.seq-b.seq;}); // perdas (de ontem) antes dos ganhos (de hoje)
+  const o=_specQueue[0];
+  const wait=o.loss?Math.max(0,_splashGoneAt+FS_CELEB.l.wait-performance.now()):0;
+  if(wait>0){if(!_celebPoll)_celebPoll=setTimeout(function(){_celebPoll=null;_processCelebQueue();},wait);return;}
+  _specQueue.shift();_celebActive=true;
+  let ended=false;
+  const fin=function(){if(ended)return;ended=true;try{if(o.onDone)o.onDone();}catch(e){}_celebNext();};
+  try{_playSpecialCeleb(o,fin);}catch(e){console.warn('celeb',e);fin();}
+}
+function _playCommonCeleb(item,done){
   const ov=document.createElement('div');
   ov.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(circle at center,rgba(124,106,247,.18),rgba(0,0,0,.55));animation:celebFade .35s ease';
   // Visual: imagem real do badge (ampliada) se fornecida, senão emoji
@@ -6183,14 +6246,82 @@ function _processCelebQueue(){
   +'</div>';
   document.body.appendChild(ov);
   fireParticles();
-  const SHOW=1300,FADE=320;
   setTimeout(function(){
-    ov.style.animation='celebFadeOut '+(FADE/1000)+'s forwards';
-    setTimeout(function(){
-      ov.remove();
-      _processCelebQueue();
-    },FADE);
-  },SHOW);
+    ov.style.animation='celebFadeOut '+(FS_CELEB.cm.out/1000)+'s forwards';
+    setTimeout(function(){ov.remove();done();},FS_CELEB.cm.out);
+  },FS_CELEB.cm.hold);
+}
+const FS_SP_COLORS={weapon:'#ff9a3c',god:'#ffd23f',patente:'#f5c842',loss:'#ff6b6b'};
+function _spImg(src,cls){return src?'<img class="'+cls+'" src="'+src+'" alt="">':'<span class="'+cls+'"></span>';}
+function _playSpecialCeleb(o,done){
+  const L=o.loss?FS_CELEB.l:FS_CELEB.g,c=o.color||(o.loss?FS_SP_COLORS.loss:FS_SP_COLORS[o.type]);
+  const calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canA=!!(document.body.animate);
+  const ov=document.createElement('div');ov.className='fs-sp'+(o.loss?' loss':'');ov.style.setProperty('--c',c);
+  const R=68,CI=2*Math.PI*R;
+  let stage;
+  if(o.type==='god')stage='<svg class="fs-sp-ring" viewBox="0 0 150 150"><circle cx="75" cy="75" r="'+R+'" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"/><circle class="rg" cx="75" cy="75" r="'+R+'" fill="none" stroke="'+c+'" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+CI.toFixed(1)+'" stroke-dashoffset="'+(o.loss?0:CI).toFixed(1)+'" transform="rotate(-90 75 75)"/></svg><div class="fs-sp-a">'+o.icon+'</div>'+(o.iconOff?'<div class="fs-sp-b">'+o.iconOff+'</div>':'');
+  else stage=_spImg(o.from,'fs-sp-a')+_spImg(o.to,'fs-sp-b');
+  ov.innerHTML='<div class="fs-sp-glow"></div>'+(o.loss||calm?'':'<div class="fs-sp-rays"></div>')
+    +'<div class="fs-sp-kick">'+o.kick+'</div><div class="fs-sp-stage">'+stage+(o.loss?'<div class="fs-sp-arrow">↓</div>':'')+'</div>'
+    +'<div class="fs-sp-t">'+o.title+'</div>'+(o.sub?'<div class="fs-sp-s">'+o.sub+'</div>':'')
+    +(o.lv?'<div class="fs-sp-lv"><i style="width:'+(o.lv[0]*100).toFixed(1)+'%"></i></div>':'')
+    +'<div class="fs-sp-hint">toque para pular</div><div class="fs-sp-flash"></div>';
+  document.body.appendChild(ov);
+  const q=function(s){return ov.querySelector(s);},A=q('.fs-sp-a'),B=q('.fs-sp-b');
+  const an=function(el,kf,op){if(!el)return null;if(!canA){const l=kf[kf.length-1];Object.keys(l).forEach(function(k){if(k!=='offset')el.style[k]=l[k];});return null;}return el.animate(kf,Object.assign({fill:'forwards'},op));};
+  const timers=[];const at=function(ms,f){timers.push(setTimeout(f,ms));};
+  let closing=false,canSkip=false;
+  const close=function(){if(closing)return;closing=true;timers.forEach(clearTimeout);
+    an(ov,[{opacity:1},{opacity:0}],{duration:L.out});setTimeout(function(){ov.remove();done();},L.out);};
+  ov.addEventListener('click',function(){if(canSkip)close();});
+  an(ov,[{opacity:0},{opacity:1}],{duration:L.in});
+  if(q('.fs-sp-rays'))an(q('.fs-sp-rays'),[{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:24000,iterations:Infinity,fill:'none'});
+  an(q('.fs-sp-glow'),[{transform:'scale(.6)',opacity:0},{transform:'scale(1)',opacity:.38}],{duration:900});
+  an(q('.fs-sp-kick'),[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:600,delay:200,easing:'ease-out'});
+  const flash=function(){an(q('.fs-sp-flash'),[{opacity:0},{opacity:o.loss?.12:.5},{opacity:0}],{duration:420});};
+  const burst=function(){if(calm)return;const cols=[c,'#ffffff','#7c6af7','#4ade80','#f472b6'];
+    for(let i=0;i<34;i++){const p=document.createElement('i');p.className='fs-sp-cf';p.style.background=cols[i%cols.length];ov.appendChild(p);
+      const g=Math.random()*Math.PI*2,d=80+Math.random()*140;
+      an(p,[{transform:'translate(-50%,-50%) rotate(0)',opacity:1},{transform:'translate('+(Math.cos(g)*d).toFixed(0)+'px,'+(Math.sin(g)*d+100).toFixed(0)+'px) rotate('+Math.round(Math.random()*720)+'deg)',opacity:0}],{duration:1400+Math.random()*700,easing:'cubic-bezier(.2,.7,.4,1)'});}};
+  const shake=function(el,delay){an(el,[{transform:'translateX(0)'},{transform:'translateX(-7px) rotate(-3deg)'},{transform:'translateX(7px) rotate(3deg)'},{transform:'translateX(-4px)'},{transform:'translateX(0)'}],{duration:480,iterations:2,delay:delay,fill:'none'});};
+  let used;
+  if(o.type==='god'){
+    const ring=q('.fs-sp-ring'),rg=ring.querySelector('.rg');ring.style.opacity=1;A.style.opacity=1;
+    if(!o.loss){used=1000;
+      an(A,[{transform:'scale(.4)',opacity:.3,filter:'grayscale(1)'},{transform:'scale(.9)',opacity:.85,filter:'grayscale(.3)'}],{duration:1000});
+      an(rg,[{strokeDashoffset:CI},{strokeDashoffset:0}],{duration:1000,easing:'cubic-bezier(.5,0,.3,1)'});
+      at(1000,function(){flash();burst();
+        an(A,[{transform:'scale(.9)',filter:'grayscale(.3)'},{transform:'scale(1.35)',filter:'none'},{transform:'scale(1.1)',filter:'none'}],{duration:650,easing:'cubic-bezier(.18,1.4,.4,1)'});
+        an(ring,[{transform:'scale(1)'},{transform:'scale(1.15)',opacity:.4},{transform:'scale(1)',opacity:1}],{duration:650,fill:'none'});});
+    }else{used=1300;
+      shake(A,300);
+      at(1300,function(){flash();rg.setAttribute('stroke-dasharray','30 14');
+        an(rg,[{strokeDashoffset:0,opacity:1},{strokeDashoffset:-120,opacity:.15}],{duration:1100,easing:'ease-in'});
+        an(ring,[{transform:'scale(1) rotate(0)'},{transform:'scale(1.25) rotate(25deg)'}],{duration:1100});
+        an(A,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(18px) scale(.9)'}],{duration:800});
+        an(B,[{opacity:0},{opacity:1}],{duration:800,delay:300});
+        an(q('.fs-sp-arrow'),[{opacity:0,transform:'translateY(-14px)'},{opacity:1,transform:'none'}],{duration:500,delay:500});});
+    }
+  }else{
+    an(A,[{opacity:0,transform:'scale(.6)'},{opacity:1,transform:'scale(1)'}],{duration:450,easing:'ease-out'});
+    if(!o.loss){used=900;
+      at(900,function(){an(A,[{opacity:1,transform:'scale(1)'},{opacity:0,transform:'translateX(-70px) scale(.5)'}],{duration:380,easing:'ease-in'});
+        flash();burst();
+        an(B,[{opacity:0,transform:'scale(.3) rotate(-12deg)'},{opacity:1,transform:'scale(1.3) rotate(4deg)',offset:.65},{opacity:1,transform:'scale(1)'}],{duration:700,easing:'ease-out'});
+        if(canA)B.animate([{filter:'drop-shadow(0 0 0 '+c+')'},{filter:'drop-shadow(0 0 18px '+c+')'}],{duration:900,fill:'forwards',composite:'add'});});
+    }else{used=1400;
+      shake(A,450);
+      at(1400,function(){flash();
+        an(A,[{opacity:1,filter:'grayscale(0)',transform:'none'},{opacity:0,filter:'grayscale(1)',transform:'translateY(60px) rotate(14deg) scale(.8)'}],{duration:900,easing:'cubic-bezier(.5,0,.8,.6)'});
+        an(B,[{opacity:0,transform:'translateY(-30px) scale(.8)'},{opacity:1,transform:'none'}],{duration:700,delay:350,easing:'ease-out'});
+        an(q('.fs-sp-arrow'),[{opacity:0,transform:'translateY(-14px)'},{opacity:1,transform:'none'}],{duration:500,delay:600});});
+    }
+  }
+  [q('.fs-sp-t'),q('.fs-sp-s'),q('.fs-sp-lv')].filter(Boolean).forEach(function(e,i){an(e,[{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:450,delay:150+i*160,easing:'ease-out'});});
+  if(o.lv)an(q('.fs-sp-lv i'),[{width:(o.lv[0]*100).toFixed(1)+'%'},{width:(o.lv[1]*100).toFixed(1)+'%'}],{duration:800,delay:700,easing:'ease-in-out'});
+  at(FS_CELEB.skip,function(){canSkip=true;an(q('.fs-sp-hint'),[{opacity:0},{opacity:1}],{duration:400});});
+  at(L.in+L.hold,close);
 }
 
 function fireParticles(){
