@@ -971,6 +971,18 @@ if (_auth) _auth.onAuthStateChanged(async user => {
 .fd-pcard>b{font-size:11px}.fd-pcard.up>b{color:var(--green)}.fd-pcard.dn>b{color:var(--red)}
 .fd-pcard>span{flex:1;font-size:12.5px;white-space:nowrap}.fd-pcard small{font-size:10px;color:var(--text-dim)}
 .fd-tap{cursor:pointer}.fd-tap:active{opacity:.7}
+/* Munição */
+.fs-ammo{position:relative;display:flex;gap:9px;justify-content:center;align-items:flex-end;height:50px;margin-top:12px;opacity:0}
+.fs-ammo svg{width:17px;height:44px;overflow:visible;display:block}
+.fs-ammo.big{height:70px;gap:12px}.fs-ammo.big svg{width:24px;height:62px}
+.fs-ammo .off .cs,.fs-ammo .off .tp{fill:none;stroke:rgba(255,255,255,.22);stroke-width:1}.fs-ammo .off .rm{fill:rgba(255,255,255,.12)}
+.fs-ammo-spark{position:absolute;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#fff 0,#fde68a 30%,transparent 70%);pointer-events:none;opacity:0}
+.fs-am{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;background:rgba(3,4,10,.74);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fs-am-glow{position:absolute;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,#10b981 0,transparent 62%);opacity:0;top:50%;left:50%;margin:-220px 0 0 -170px;pointer-events:none}
+.fs-am-kick{position:relative;font:700 15px 'Barlow Condensed',sans-serif;letter-spacing:3px;color:#34d399;opacity:0;margin-bottom:8px}
+.fs-am-wp{position:relative;width:130px;height:100px;object-fit:contain;opacity:0}
+.fs-am-t{position:relative;font-family:'Bebas Neue',sans-serif;font-size:38px;line-height:1;letter-spacing:2px;color:#fff;margin-top:10px;opacity:0;text-shadow:0 0 16px #10b981}
+.fs-am-s{position:relative;font:700 13px 'JetBrains Mono',monospace;color:#34d399;margin-top:6px;opacity:0}
 /* Animações especiais: arma, deuses, patente */
 .fs-sp{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;background:rgba(3,4,10,.86);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fs-sp.loss{background:rgba(10,3,4,.9)}
@@ -2762,8 +2774,13 @@ function fsWeaponUpAnnounce(){
   if(localStorage.getItem('fs_wpn_up_ann')===tk)return;
   localStorage.setItem('fs_wpn_up_ann',tk);
   const nm=fsWeaponName(x.wl);
-  if(getStreakIcon(x.wl)!==getStreakIcon(x.wb))fsSpecialCeleb({type:'weapon',kick:'NOVA ARMA',title:nm,sub:'nível '+x.wl+' de '+WEAPON_MAX+' · munição '+getStreakAmmo(x.wl)+'/5',from:getStreakIcon(x.wb),to:getStreakIcon(x.wl),lv:[x.wb/WEAPON_MAX,x.wl/WEAPON_MAX]});
-  else showToast('Arma subiu: '+nm+' · nível '+x.wl+' · munição '+getStreakAmmo(x.wl)+'/5','bonus',fsWeaponBadge(x.wl).replace(/26px/g,'22px'));
+  const a0=getStreakAmmo(x.wb),a1=getStreakAmmo(x.wl);
+  if(getStreakIcon(x.wl)!==getStreakIcon(x.wb)){
+    const esp=/especial/.test(nm);
+    fsSpecialCeleb({type:'weapon',kick:esp?'ARMA ESPECIAL':'NOVA ARMA',title:nm,sub:'nível '+x.wl+' de '+WEAPON_MAX,from:getStreakIcon(x.wb),to:getStreakIcon(x.wl),lv:[x.wb/WEAPON_MAX,x.wl/WEAPON_MAX],
+      ammo:a1<a0?{from:a0,to:a1,reset:true}:{from:a0,to:a1,gold:esp&&a1===5},color:esp?'#ffd23f':null});
+  }
+  else fsSpecialCeleb({type:'weapon',ammoUp:true,w:getStreakIcon(x.wl),from:a0,to:a1,sub:nm+' · nível '+x.wl+' de '+WEAPON_MAX});
 }
 // Avisos na primeira abertura: queda de arma, sequência quebrada (deus perdido) e escudo usado
 function fsBootAnnouncements(){
@@ -6192,10 +6209,63 @@ function showToast(msg,type='',iconHtml){
   setTimeout(()=>{el.style.animation='toastOut .3s forwards';setTimeout(()=>el.remove(),300)},3500);
 }
 
+// Munição: cartuchos animados (nível médio entre medalha comum e troca de arma)
+function fsCartSvg(on,gold){
+  const cs=gold?'#f5c842':'#c9a227',tp=gold?'#fff3b0':'#d9773f',rm=gold?'#e0b030':'#a88418';
+  return '<svg viewBox="0 0 14 38" class="'+(on?'on':'off')+'" aria-hidden="true"><path class="tp" d="M3 13 C3 6 5 1 7 0 C9 1 11 6 11 13 Z" fill="'+tp+'"/><rect class="cs" x="2.5" y="13" width="9" height="21" rx="1" fill="'+cs+'"/><rect class="rm" x="1.5" y="34" width="11" height="3" rx=".8" fill="'+rm+'"/></svg>';
+}
+function fsAmmoRowHtml(n,big,goldLast){let h='<div class="fs-ammo'+(big?' big':'')+'">';for(let i=0;i<5;i++)h+=fsCartSvg(i<n,goldLast&&i===4&&i<n);return h+'</div>';}
+function _fsCanAnim(){return !!(document.body&&document.body.animate);}
+function _fsSpark(row,i){const svg=row.children[i];if(!svg||!_fsCanAnim())return;const sp=document.createElement('div');sp.className='fs-ammo-spark';row.appendChild(sp);
+  const r=svg.getBoundingClientRect(),rr=row.getBoundingClientRect();
+  sp.style.left=(r.left-rr.left+r.width/2-15)+'px';sp.style.top=(r.top-rr.top-6)+'px';
+  sp.animate([{opacity:0,transform:'scale(.3)'},{opacity:1,transform:'scale(1.4)'},{opacity:0,transform:'scale(2)'}],{duration:420}).onfinish=function(){sp.remove();};}
+function fsLoadCart(row,i,gold){
+  const old=row.children[i];if(!old)return;const tmp=document.createElement('div');tmp.innerHTML=fsCartSvg(true,gold);const nw=tmp.firstChild;row.replaceChild(nw,old);
+  if(!_fsCanAnim())return;
+  nw.animate([{transform:'translateY(-46px)',opacity:0},{transform:'translateY(3px)',opacity:1,offset:.75},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.3,.9,.4,1)'});
+  setTimeout(function(){_fsSpark(row,i);if(navigator.vibrate)try{navigator.vibrate(12);}catch(e){}
+    row.animate([{transform:'translateX(0)'},{transform:'translateX(2px)'},{transform:'translateX(-1px)'},{transform:'none'}],{duration:140});
+    if(gold)nw.animate([{filter:'drop-shadow(0 0 0 #f5c842)'},{filter:'drop-shadow(0 0 10px #f5c842)'}],{duration:600,fill:'forwards'});},300);
+}
+function fsEjectAll(row,cb){
+  if(_fsCanAnim())[].slice.call(row.children).forEach(function(c,i){if(c.getAttribute('class')!=='on')return;
+    c.animate([{transform:'none',opacity:1},{transform:'translate('+(30+i*8)+'px,-'+(20+i*6)+'px) rotate('+(60+i*25)+'deg)',opacity:0}],{duration:500,delay:i*60,easing:'ease-out',fill:'forwards'});});
+  setTimeout(function(){row.innerHTML=[0,1,2,3,4].map(function(){return fsCartSvg(false);}).join('');cb();},_fsCanAnim()?800:0);
+}
+// o: {w (imagem da arma), from, to (0–5), sub, onDone}
+function _playAmmoCeleb(o,done){
+  const L=FS_CELEB.am,canA=_fsCanAnim();
+  const ov=document.createElement('div');ov.className='fs-am';
+  ov.innerHTML='<div class="fs-am-glow"></div><div class="fs-am-kick">MUNIÇÃO</div><img class="fs-am-wp" src="'+o.w+'" alt="">'+fsAmmoRowHtml(o.from,true)
+    +'<div class="fs-am-t">'+o.to+' / 5</div><div class="fs-am-s">'+o.sub+'</div><div class="fs-sp-hint">toque para pular</div>';
+  document.body.appendChild(ov);
+  const q=function(s){return ov.querySelector(s);},row=q('.fs-ammo');
+  const an=function(el,kf,op){if(!el)return;if(!canA){el.style.opacity=1;return;}el.animate(kf,Object.assign({fill:'forwards'},op));};
+  const timers=[],at=function(ms,f){timers.push(setTimeout(f,ms));};
+  let closing=false,canSkip=false;
+  const close=function(){if(closing)return;closing=true;timers.forEach(clearTimeout);an(ov,[{opacity:1},{opacity:0}],{duration:L.out});setTimeout(function(){ov.remove();done();},L.out);};
+  ov.addEventListener('click',function(){if(canSkip)close();});
+  an(ov,[{opacity:0},{opacity:1}],{duration:L.in});
+  an(q('.fs-am-glow'),[{opacity:0,transform:'scale(.6)'},{opacity:.3,transform:'scale(1)'}],{duration:700});
+  an(q('.fs-am-kick'),[{opacity:0},{opacity:1}],{duration:400,delay:100});
+  an(q('.fs-am-wp'),[{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:350});
+  an(row,[{opacity:0},{opacity:1}],{duration:300,delay:150});
+  at(600,function(){
+    if(o.to>o.from)fsLoadCart(row,o.to-1,false);
+    else if(canA)row.animate([{transform:'scale(1)'},{transform:'scale(1.08)'},{transform:'scale(1)'}],{duration:400});
+    if(canA)q('.fs-am-wp').animate([{transform:'none'},{transform:'translateX(-5px) rotate(-4deg)'},{transform:'none'}],{duration:260,delay:280});
+    an(q('.fs-am-t'),[{opacity:0,transform:'scale(.7)'},{opacity:1,transform:'scale(1.15)',offset:.6},{opacity:1,transform:'none'}],{duration:480,delay:330});
+    an(q('.fs-am-s'),[{opacity:0},{opacity:1}],{duration:400,delay:500});
+  });
+  at(1000,function(){canSkip=true;an(q('.fs-sp-hint'),[{opacity:0},{opacity:1}],{duration:300});});
+  at(L.in+L.hold,close);
+}
+
 // Fila de celebrações — toca uma de cada vez, sem atropelar.
 // Medalhas comuns primeiro; depois as especiais (arma → deuses → patente, a patente sempre por último).
 // Especiais só tocam depois que a abertura some; perdas esperam mais 1,2 s para o app terminar de aparecer e vêm antes dos ganhos.
-const FS_CELEB={cm:{hold:1300,out:320},g:{in:450,hold:3200,out:500},l:{wait:1200,in:450,hold:3400,out:500},gap:400,skip:1500};
+const FS_CELEB={am:{in:350,hold:1900,out:350},cm:{hold:1300,out:320},g:{in:450,hold:3200,out:500},l:{wait:1200,in:450,hold:3400,out:500},gap:400,skip:1500};
 let _celebQueue=[],_specQueue=[],_celebActive=false,_celebKick=null,_celebPoll=null,_celebSeq=0,_splashGoneAt=0;
 function celebrateMedal(emoji,label,sub,badgeHtml){
   _celebQueue.push({emoji:emoji,label:label,sub:sub,badge:badgeHtml});
@@ -6230,7 +6300,7 @@ function _processCelebQueue(){
   _specQueue.shift();_celebActive=true;
   let ended=false;
   const fin=function(){if(ended)return;ended=true;try{if(o.onDone)o.onDone();}catch(e){}_celebNext();};
-  try{_playSpecialCeleb(o,fin);}catch(e){console.warn('celeb',e);fin();}
+  try{if(o.ammoUp)_playAmmoCeleb(o,fin);else _playSpecialCeleb(o,fin);}catch(e){console.warn('celeb',e);fin();}
 }
 function _playCommonCeleb(item,done){
   const ov=document.createElement('div');
@@ -6264,7 +6334,7 @@ function _playSpecialCeleb(o,done){
   else stage=_spImg(o.from,'fs-sp-a')+_spImg(o.to,'fs-sp-b');
   ov.innerHTML='<div class="fs-sp-glow"></div>'+(o.loss||calm?'':'<div class="fs-sp-rays"></div>')
     +'<div class="fs-sp-kick">'+o.kick+'</div><div class="fs-sp-stage">'+stage+(o.loss?'<div class="fs-sp-arrow">↓</div>':'')+'</div>'
-    +'<div class="fs-sp-t">'+o.title+'</div>'+(o.sub?'<div class="fs-sp-s">'+o.sub+'</div>':'')
+    +(o.ammo?fsAmmoRowHtml(o.ammo.from,false,o.ammo.gold):'')+'<div class="fs-sp-t">'+o.title+'</div>'+(o.sub?'<div class="fs-sp-s">'+o.sub+'</div>':'')
     +(o.lv?'<div class="fs-sp-lv"><i style="width:'+(o.lv[0]*100).toFixed(1)+'%"></i></div>':'')
     +'<div class="fs-sp-hint">toque para pular</div><div class="fs-sp-flash"></div>';
   document.body.appendChild(ov);
@@ -6310,6 +6380,9 @@ function _playSpecialCeleb(o,done){
         flash();burst();
         an(B,[{opacity:0,transform:'scale(.3) rotate(-12deg)'},{opacity:1,transform:'scale(1.3) rotate(4deg)',offset:.65},{opacity:1,transform:'scale(1)'}],{duration:700,easing:'ease-out'});
         if(canA)B.animate([{filter:'drop-shadow(0 0 0 '+c+')'},{filter:'drop-shadow(0 0 18px '+c+')'}],{duration:900,fill:'forwards',composite:'add'});});
+      if(o.ammo){const row=q('.fs-ammo'),am=o.ammo;
+        const seq=function(i,last,gold){if(i>=last||closing)return;fsLoadCart(row,i,gold&&i===4);at(260,function(){seq(i+1,last,gold);});};
+        at(1400,function(){if(am.reset)fsEjectAll(row,function(){if(!closing)seq(0,am.to,false);});else seq(am.from,am.to,am.gold);});}
     }else{used=1400;
       shake(A,450);
       at(1400,function(){flash();
@@ -6318,7 +6391,7 @@ function _playSpecialCeleb(o,done){
         an(q('.fs-sp-arrow'),[{opacity:0,transform:'translateY(-14px)'},{opacity:1,transform:'none'}],{duration:500,delay:600});});
     }
   }
-  [q('.fs-sp-t'),q('.fs-sp-s'),q('.fs-sp-lv')].filter(Boolean).forEach(function(e,i){an(e,[{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:450,delay:150+i*160,easing:'ease-out'});});
+  [q('.fs-ammo'),q('.fs-sp-t'),q('.fs-sp-s'),q('.fs-sp-lv')].filter(Boolean).forEach(function(e,i){an(e,[{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:450,delay:150+i*160,easing:'ease-out'});});
   if(o.lv)an(q('.fs-sp-lv i'),[{width:(o.lv[0]*100).toFixed(1)+'%'},{width:(o.lv[1]*100).toFixed(1)+'%'}],{duration:800,delay:700,easing:'ease-in-out'});
   at(FS_CELEB.skip,function(){canSkip=true;an(q('.fs-sp-hint'),[{opacity:0},{opacity:1}],{duration:400});});
   at(L.in+L.hold,close);
